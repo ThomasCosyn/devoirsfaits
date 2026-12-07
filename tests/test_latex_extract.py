@@ -1,6 +1,9 @@
 """Tests de latex_to_text : tableaux LaTeX (tabular/center/hline), \\%, {,},
-et extraction des blocs \\begin{solution} hors de l'énoncé."""
+extraction des blocs \\begin{solution} hors de l'énoncé, tikzpicture -> SVG."""
 from __future__ import annotations
+
+import base64
+import re
 
 from cli.latex_extract import extract_askme, extract_exo_opt, latex_to_text
 
@@ -113,3 +116,59 @@ def test_askme_solution_hors_enonce():
     assert exo["enonce"] == "Énoncé $x$."
     assert "$x=1$" in exo["solution"]
     assert "Correction" not in exo["enonce"]
+
+
+EXO_TIKZ = r"""
+\begin{exo}[repérage-dans-le-plan-1]Lire les coordonnées des points $A$, $B$, $C$, $D$ et $E$ représentés dans le repère ci-dessous.
+\begin{center}
+\begin{tikzpicture}[x=.42cm,y=.42cm]
+\draw[step=1,gray!32,thin] (-5,-4) grid (5,4);
+\draw[axis] (-5,0)--(5.3,0) node[below] {$x$};
+\draw[axis] (0,-4)--(0,4.3) node[left] {$y$};
+\node[below left] at (0,0) {$O$};
+\node[below] at (1,0) {$I$};
+\node[left] at (0,1) {$J$};
+\foreach \P/\N/\pos in {(-3,2)/A/above left,(4,3)/B/above,(2,-1)/C/below right,(-2,-3)/D/below,(-4,0)/E/below left}{
+\node[pointmark,pointcolor] at \P {};
+\node[pointcolor,\pos,inner sep=1pt] at \P {$\N$};
+}
+\end{tikzpicture}
+\end{center}
+\begin{solution}
+Sur la figure : $A(-3\,;2)$, $B(4\,;3)$. Étapes clés : projeter chaque point sur les axes.
+\end{solution}
+\end{exo}
+"""
+
+
+def test_tikzpicture_converti_en_svg_data_uri():
+    (exo,) = extract_exo_opt(EXO_TIKZ)
+    assert "tikzpicture" not in exo["enonce"]
+    assert " [figure] " not in exo["enonce"]  # pas le marqueur de repli
+    m = re.search(r"!\[figure\]\(data:image/svg\+xml;base64,([A-Za-z0-9+/=]+)\)", exo["enonce"])
+    assert m, "pas d'image SVG embarquée dans l'énoncé"
+    svg = base64.b64decode(m.group(1)).decode("utf-8")
+    assert svg.startswith("<svg")
+    assert svg.count('<circle class="pt"') == 5  # les 5 points A..E
+    for lettre in ("A", "B", "C", "D", "E", "O", "I", "J", "x", "y"):
+        assert f">{lettre}<" in svg
+    assert 'class="grid"' in svg and 'class="ax"' in svg
+    # la solution reste extraite, hors de l'énoncé
+    assert "A(-3" in exo["solution"]
+    assert "Sur la figure" not in exo["enonce"]
+
+
+def test_tikzpicture_non_supporte_repli_figure():
+    out = latex_to_text(r"Texte. \begin{tikzpicture}\fill[red] circle(1);\end{tikzpicture} Fin.")
+    assert "[figure]" in out
+    assert "tikzpicture" not in out
+
+
+def test_figures_tikz_brutes_extraites_pour_le_llm():
+    (exo,) = extract_exo_opt(EXO_TIKZ)
+    assert len(exo["figures"]) == 1
+    fig = exo["figures"][0]
+    assert fig["options"] == "x=.42cm,y=.42cm"
+    assert "\\foreach" in fig["tikz"] and "(-3,2)/A/above left" in fig["tikz"]
+    # la source tikz n'a pas été aplatie dans l'énoncé (qui contient le SVG)
+    assert "foreach" not in exo["enonce"]

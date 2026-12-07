@@ -127,6 +127,9 @@ _MIGRATIONS = (
     "ALTER TABLE devoirsfaits.exercices ADD COLUMN IF NOT EXISTS reponse_finale TEXT",
     "ALTER TABLE devoirsfaits.exercices ADD COLUMN IF NOT EXISTS methode TEXT",
     "ALTER TABLE devoirsfaits.exercices ADD COLUMN IF NOT EXISTS etapes TEXT",
+    # Sources tikz brutes des figures de l'énoncé (JSON) : servies au LLM dans le
+    # prompt ; l'élève voit le SVG rendu embarqué dans l'énoncé.
+    "ALTER TABLE devoirsfaits.exercices ADD COLUMN IF NOT EXISTS figures_tikz TEXT NOT NULL DEFAULT '[]'",
     "ALTER TABLE devoirsfaits.exercices ADD COLUMN IF NOT EXISTS statut TEXT NOT NULL DEFAULT 'brouillon' "
     "CHECK (statut IN ('brouillon', 'valide'))",
     # Les exercices synchronisés depuis un corrigé enseignant (correction non vide,

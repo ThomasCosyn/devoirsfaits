@@ -139,6 +139,10 @@ compiler le corrigé avec `\usepackage[showsolutions]{askme}`). Côté assistant
 la solution hors de l'énoncé et la stocke comme `correction` : elle n'est injectée que dans le
 prompt du LLM, jamais dans la page envoyée à l'élève.
 
+Les `tikzpicture` simples (grille/axes/points) sont rendues en **SVG dans le chat élève** ;
+la **source tikz brute** est aussi stockée (`figures_tikz`) et transmise au LLM dans le prompt,
+afin qu'il puisse lire les coordonnées des points tracés sans consommer de tokens vision.
+
 La conversion LaTeX → texte lisible (frac → a/b, `\times` → ×, etc.) est automatique.
 L'icône 🧭 du PDF pointe vers `/e/ex-pgcd-01` ; la correction n'existe **que** côté serveur —
 rien de sensible dans le PDF ou l'URL.

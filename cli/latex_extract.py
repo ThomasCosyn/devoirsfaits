@@ -1,6 +1,7 @@
 """Extraction des environnements askme / askmecorrection depuis un fichier .tex."""
 from __future__ import annotations
 
+import base64
 import re
 
 ASKME_RE = re.compile(
@@ -125,10 +126,158 @@ _SIMPLE_COMMANDS = [
 ]
 
 
+_TIKZ_RE = re.compile(
+    r"\\begin\{tikzpicture\}(?:\[([^\]]*)\])?(.*?)\\end\{tikzpicture\}", re.S
+)
+_COORD_RE = re.compile(r"\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)")
+# accolades imbriquées à un niveau (ex : {\node ... {}}\, ...)
+_FOREACH_RE = re.compile(
+    r"\\foreach\s+([^\s{]+)\s+in\s*\{((?:[^{}]|\{[^{}]*\})*)\}\s*\{((?:[^{}]|\{[^{}]*\})*)\}",
+    re.S,
+)
+_GRID_RE = re.compile(
+    r"\\draw\b[^;]*?\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)\s*grid\s*"
+    r"\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)",
+    re.S,
+)
+_DRAW_RE = re.compile(r"\\draw\s*(\[[^\]]*\])?\s*([^;]*?)\s*;", re.S)
+_NODE_RE = re.compile(
+    r"\\node\s*(\[[^\]]*\])?\s*at\s*\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)"
+    r"\s*\{([^{}]*)\}\s*;",
+    re.S,
+)
+
+# ancres tikz -> (text-anchor SVG, dx, dy) ; l'axe y est inversé en SVG
+_ANCHORS = {
+    "above": ("middle", 0, -9), "below": ("middle", 0, 16),
+    "left": ("end", -9, 4), "right": ("start", 9, 4),
+    "above left": ("end", -8, -7), "above right": ("start", 8, -7),
+    "below left": ("end", -8, 14), "below right": ("start", 8, 14),
+}
+
+
+def _tikz_foreach_expand(body: str) -> str:
+    """Développe les \\foreach à plat (sous-ensemble : variables séparées par /)."""
+
+    def repl(m: re.Match) -> str:
+        names = [v.strip().lstrip("\\") for v in m.group(1).split("/")]
+        # virgule hors parenthèses uniquement : (-3,2)/A/... est UN item
+        items = [it.strip() for it in re.split(r",(?![^()]*\))", m.group(2)) if it.strip()]
+        out = []
+        for it in items:
+            vals = [v.strip() for v in it.split("/")]
+            seg = m.group(3)
+            for name, val in zip(names, vals):
+                seg = re.sub(r"\\" + re.escape(name) + r"(?![A-Za-z])", val, seg)
+            out.append(seg)
+        return "\n".join(out)
+
+    prev = None
+    while prev != body:
+        prev = body
+        body = _FOREACH_RE.sub(repl, body)
+    return body
+
+
+def _svg_text(s: str) -> str:
+    s = re.sub(r"\$([^$]*)\$", r"\1", s)
+    s = s.replace("\\,", "").replace("\\;", "").replace("\\:", "").replace("~", " ")
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").strip()
+
+
+def _tikz_to_svg(body: str, options: str = "") -> str | None:
+    """Convertit un tikzpicture simple (grille, axes, points étiquetés) en SVG.
+    Retourne None si le contenu n'est pas supporté (le repli reste [figure])."""
+    body = _tikz_foreach_expand(body)
+    coords = [(float(a), float(b)) for a, b in _COORD_RE.findall(body)]
+    if not coords:
+        return None
+
+    def _scale(axis: str) -> float:
+        m = re.search(axis + r"\s*=\s*([\d.]+)\s*cm", options or "")
+        return float(m.group(1)) if m else 1.0
+
+    px, py = 37.8 * _scale("x"), 37.8 * _scale("y")
+    grids = [tuple(float(v) for v in g.groups()) for g in _GRID_RE.finditer(body)]
+    xs = [c[0] for c in coords] + [g[0] for g in grids] + [g[2] for g in grids]
+    ys = [c[1] for c in coords] + [g[1] for g in grids] + [g[3] for g in grids]
+    pad = 1.0
+    minx, maxx, miny, maxy = min(xs) - pad, max(xs) + pad, min(ys) - pad, max(ys) + pad
+    w, h = (maxx - minx) * px, (maxy - miny) * py
+    if w <= 0 or h <= 0 or w > 4000 or h > 4000:
+        return None
+    X = lambda x: (x - minx) * px
+    Y = lambda y: (maxy - y) * py
+
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w:.0f}" height="{h:.0f}" '
+        f'viewBox="0 0 {w:.0f} {h:.0f}">',
+        '<style>.grid{stroke:#d6d6d6;stroke-width:.6}.ax{stroke:#14201a;stroke-width:1.3;fill:none}'
+        '.pt{fill:#17402e}.lb{fill:#14201a;font:italic 14px Georgia,serif}'
+        '@media (prefers-color-scheme:dark){.grid{stroke:#33413a}.ax{stroke:#edf2ee}'
+        '.pt{fill:#8fe0b3}.lb{fill:#edf2ee}}</style>',
+        '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" '
+        'markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#14201a"/>'
+        "</marker></defs>",
+    ]
+    for x1, y1, x2, y2 in grids:
+        xa, xb = sorted((X(x1), X(x2)))
+        ya, yb = sorted((Y(y2), Y(y1)))
+        for gx in range(int(min(x1, x2)), int(max(x1, x2)) + 1):
+            parts.append(f'<line class="grid" x1="{X(gx):.1f}" y1="{ya:.1f}" x2="{X(gx):.1f}" y2="{yb:.1f}"/>')
+        for gy in range(int(min(y1, y2)), int(max(y1, y2)) + 1):
+            parts.append(f'<line class="grid" x1="{xa:.1f}" y1="{Y(gy):.1f}" x2="{xb:.1f}" y2="{Y(gy):.1f}"/>')
+        parts.append(f'<rect x="{xa:.1f}" y="{ya:.1f}" width="{xb - xa:.1f}" height="{yb - ya:.1f}" fill="none" class="grid"/>')
+    for m in _DRAW_RE.finditer(body):
+        opts, path = m.group(1) or "", m.group(2)
+        if "grid" in path:
+            continue
+        pts = [(float(a), float(b)) for a, b in _COORD_RE.findall(path)]
+        arrow = "->" in opts or "->" in path
+        cls = "ax" if "axis" in opts else "grid"
+        marker = ' marker-end="url(#ah)"' if arrow else ""
+        for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+            parts.append(
+                f'<line class="{cls}" x1="{X(x1):.1f}" y1="{Y(y1):.1f}" '
+                f'x2="{X(x2):.1f}" y2="{Y(y2):.1f}"{marker}/>'
+            )
+        nm = re.search(r"node\s*(\[[^\]]*\])?\s*\{([^{}]*)\}", path)
+        if nm and pts:
+            anchor, dx, dy = _ANCHORS.get((nm.group(1) or "").strip("[] ").strip(), ("middle", 0, -9))
+            lx, ly = pts[-1]
+            parts.append(
+                f'<text class="lb" x="{X(lx) + dx:.1f}" y="{Y(ly) + dy:.1f}" '
+                f'text-anchor="{anchor}">{_svg_text(nm.group(2))}</text>'
+            )
+    for m in _NODE_RE.finditer(body):
+        opts, x, y, label = m.group(1) or "", float(m.group(2)), float(m.group(3)), m.group(4)
+        if "pointmark" in opts:
+            parts.append(f'<circle class="pt" cx="{X(x):.1f}" cy="{Y(y):.1f}" r="{max(2.5, px * 0.09):.1f}"/>')
+        if label.strip():
+            pos = opts.replace("pointmark", "").replace("pointcolor", "")
+            pos = re.sub(r"inner\s*sep\s*=\s*[^,\]]+", "", pos).strip("[] ,")
+            anchor, dx, dy = _ANCHORS.get(pos, ("middle", 0, -9))
+            parts.append(
+                f'<text class="lb" x="{X(x) + dx:.1f}" y="{Y(y) + dy:.1f}" '
+                f'text-anchor="{anchor}">{_svg_text(label)}</text>'
+            )
+    parts.append("</svg>")
+    return "".join(parts)
+
+
 def _strip_tikz(text: str) -> str:
-    """Retire les environnements graphiques (tikzpicture, etc.) : l'assistant
-    pédagogique travaille sur du texte."""
-    for env in ("tikzpicture", "pspicture", "picture"):
+    """Remplace les tikzpicture simples par une image SVG embarquée (data URI) ;
+    les autres environnements graphiques deviennent le marqueur [figure]."""
+
+    def repl(m: re.Match) -> str:
+        svg = _tikz_to_svg(m.group(2), m.group(1) or "")
+        if svg:
+            b64 = base64.b64encode(svg.encode("utf-8")).decode("ascii")
+            return f"\n![figure](data:image/svg+xml;base64,{b64})\n"
+        return " [figure] "
+
+    text = _TIKZ_RE.sub(repl, text)
+    for env in ("pspicture", "picture"):
         text = re.sub(
             r"\\begin\{" + env + r"\}(.*?)\\end\{" + env + r"\}",
             " [figure] ",
@@ -168,6 +317,15 @@ def latex_to_text(tex: str) -> str:
     return out.strip()
 
 
+def _extract_figures(body: str) -> list[dict]:
+    """Sources tikz brutes des figures de l'exercice (transmises telles quelles
+    au LLM dans le prompt ; l'élève, lui, voit le SVG rendu)."""
+    return [
+        {"options": (m.group(1) or "").strip(), "tikz": m.group(2).strip()}
+        for m in _TIKZ_RE.finditer(body)
+    ]
+
+
 def split_solution(body: str) -> tuple[str, str]:
     """Sépare les blocs \\begin{solution}...\\end{solution} du corps d'un exercice.
 
@@ -191,6 +349,7 @@ def extract_askme(tex_content: str) -> list[dict]:
             "niveau": niveau.strip(),
             "enonce": latex_to_text(enonce_body),
             "solution": solution,
+            "figures": _extract_figures(body),
         })
     return result
 
@@ -233,6 +392,7 @@ def extract_exo_opt(
             "niveau": None,
             "enonce": latex_to_text(enonce_body),
             "solution": solution,
+            "figures": _extract_figures(m.group("body")),
         })
     return result
 

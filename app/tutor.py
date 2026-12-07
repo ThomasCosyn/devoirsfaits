@@ -135,6 +135,31 @@ HINT_LEVELS = {
 }
 
 
+FIGURE_IMG_RE = re.compile(r"!\[[^\]]*\]\(data:image/svg\+xml;base64,[A-Za-z0-9+/=]+\)")
+
+
+def enonce_for_prompt(enonce: str) -> str:
+    """Énoncé pour le prompt du LLM : les figures SVG embarquées (data URI, lourdes
+    et illisibles pour un modèle texte) sont remplacées par le marqueur [figure]."""
+    return FIGURE_IMG_RE.sub("[figure]", enonce or "")
+
+
+def build_figures_block(exercice: dict) -> str:
+    """Bloc prompt avec les sources tikz brutes des figures : le LLM y lit les
+    coordonnées des points tracés (bien plus fiable et sobre qu'une image)."""
+    figs = [f for f in (exercice.get("figures") or []) if (f.get("tikz") or "").strip()]
+    if not figs:
+        return ""
+    parts = [
+        "### Figure(s) de l'énoncé — source tikz (lis les coordonnées des points tracés) :"
+    ]
+    for i, f in enumerate(figs, start=1):
+        opts = f.get("options") or ""
+        head = "\\begin{tikzpicture}" + (f"[{opts}]" if opts else "")
+        parts.append(f"Figure {i} :\n```tikz\n{head}\n{f['tikz'].strip()}\n\\end{{tikzpicture}}```")
+    return "\n".join(parts)
+
+
 def parse_etapes(raw: Any) -> list[str]:
     if not raw:
         return []
@@ -167,7 +192,7 @@ def build_reference_block(exercice: dict) -> str:
         if correction:
             return (
                 "## CORRECTION DE RÉFÉRENCE (confidentielle — à ne donner qu'à la toute fin, "
-                "parfaitement rédigée)\n" + correction
+                "parfaitement rédigée)\n" + enonce_for_prompt(correction)
             )
         return (
             "## RÉPONSE DE RÉFÉRENCE\n"
@@ -221,8 +246,11 @@ def build_tutor_context(eleve: dict, exercice: dict, niveau_indice: int) -> str:
         parts.append(
             "### Exercice sur lequel il est bloqué\n"
             f"- Titre : {exercice['titre']}\n"
-            f"- Énoncé :\n{exercice['enonce']}"
+            f"- Énoncé :\n{enonce_for_prompt(exercice['enonce'])}"
         )
+        figures_block = build_figures_block(exercice)
+        if figures_block:
+            parts.append(figures_block)
         parts.append(build_reference_block(exercice))
     parts.append(build_hint_block(niveau_indice))
     return "\n\n".join(parts)
@@ -530,10 +558,13 @@ def build_generation_messages(exercice: dict) -> list[dict[str, str]]:
     user = (
         f"Niveau : {exercice.get('niveau_nom') or '?'}\n"
         f"Titre : {exercice.get('titre') or ''}\n"
-        f"Énoncé :\n{exercice.get('enonce') or ''}\n"
+        f"Énoncé :\n{enonce_for_prompt(exercice.get('enonce') or '')}\n"
     )
     if exercice.get("correction"):
-        user += f"\nCorrigé de l'enseignant (référence) :\n{exercice['correction']}\n"
+        user += f"\nCorrigé de l'enseignant (référence) :\n{enonce_for_prompt(exercice['correction'])}\n"
+    figures_block = build_figures_block(exercice)
+    if figures_block:
+        user += f"\n{figures_block}\n"
     user += (
         "\nProduis un JSON strictement valide avec EXACTEMENT ces champs :\n"
         "{\n"

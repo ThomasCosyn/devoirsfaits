@@ -141,6 +141,28 @@ def test_pas_de_redaction_aux_autres_niveaux():
 # ------------------------------------------------------------- blocs de prompt
 
 
+def test_enonce_for_prompt_remplace_figure_svg():
+    enonce = "Lire le repère :\n![figure](data:image/svg+xml;base64,AAAA)\nsuite $x$."
+    assert tutor.enonce_for_prompt(enonce) == "Lire le repère :\n[figure]\nsuite $x$."
+    assert tutor.enonce_for_prompt("") == ""
+
+
+def test_figures_tikz_injectees_dans_le_prompt():
+    eleve = {"prenom": "Léa", "classe_nom": "3A", "niveau_nom": "3e", "annee_scolaire": "2026", "programme": ""}
+    exo = {
+        "slug": "ex-1", "titre": "T",
+        "enonce": "Lire :\n![figure](data:image/svg+xml;base64,AAAA)",
+        "correction": "", "statut": None, "reponse_finale": None, "methode": None, "etapes": None,
+        "chapitres": [], "chapitre_ids": [],
+        "figures": [{"options": "x=.42cm,y=.42cm", "tikz": "\\foreach \\P/\\N in {(-3,2)/A}{\n\\node at \\P {$\\N$};\n}"}],
+    }
+    msgs = tutor.build_tutor_api_messages([], eleve, exo, 0)
+    sys = msgs[0]["content"]
+    assert "```tikz" in sys and "\\foreach" in sys and "(-3,2)/A" in sys
+    assert "[figure]" in sys and "base64" not in sys
+    assert tutor.build_figures_block({"figures": []}) == ""
+
+
 def test_bloc_reference_valide_contient_champs():
     exo = {
         "statut": "valide",
