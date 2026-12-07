@@ -111,7 +111,6 @@ function paint(box, raw, live) {
   let rest = text.slice(i); const open = rest.indexOf('```brouillon');
   if (open >= 0) { md1(rest.slice(0, open)); waiting = true; } else md1(rest);
   if (waiting || (!box.childNodes.length && live)) box.append(el('div', 'dots', '<i></i><i></i><i></i>'));
-  else if (live) (box.lastElementChild || box).insertAdjacentHTML('beforeend', '<span class="cur" aria-hidden="true"></span>');
   renderStep(); toBottom();
 }
 
