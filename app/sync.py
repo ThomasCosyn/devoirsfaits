@@ -76,8 +76,13 @@ def sync_tex_files(
             existing = query_one(
                 "SELECT id, correction FROM devoirsfaits.exercices WHERE slug = %s", (slug,)
             )
-            # Sans corrigé fourni pour ce slug, on conserve la correction existante.
-            correction = corrections.get(slug) or (existing["correction"] if existing else "")
+            # Priorité : askmecorrection (fichier corrigé) > \\begin{solution} inline
+            # dans l'exo > correction déjà en base.
+            correction = (
+                corrections.get(slug)
+                or exo.get("solution")
+                or (existing["correction"] if existing else "")
+            )
             if existing:
                 db.execute(
                     "UPDATE devoirsfaits.exercices SET niveau_id = %s, titre = %s, "

@@ -1,7 +1,8 @@
-"""Tests de latex_to_text : tableaux LaTeX (tabular/center/hline), \\%, {,}."""
+"""Tests de latex_to_text : tableaux LaTeX (tabular/center/hline), \\%, {,},
+et extraction des blocs \\begin{solution} hors de l'énoncé."""
 from __future__ import annotations
 
-from cli.latex_extract import latex_to_text
+from cli.latex_extract import extract_askme, extract_exo_opt, latex_to_text
 
 TABULAR_EXO = r"""
 \begin{center}
@@ -58,3 +59,57 @@ def test_tabular_sans_double_backslash_hline():
     out = latex_to_text(tex)
     assert "| A | 1 |" in out
     assert "| B | 2 |" in out
+
+
+EXO_AVEC_SOLUTION = r"""
+\begin{exo}[repérage-dans-le-plan-7]Le plan est muni d'un repère orthonormé. Calculer :
+\begin{enumerate}[leftmargin=*, itemsep=1pt]
+\item $AB$ avec $A(2\,;-3)$ et $B(-1\,;1)$ ;
+\item $CD$ avec $C(0\,;0)$ et $D(4\,;1)$ ;
+\item $EF$ avec $E(-5\,;2)$ et $F(3\,;2)$.
+\end{enumerate}
+\begin{solution}
+1. $AB=\sqrt{(-3)^2+4^2}=\sqrt{9+16}=5$.
+2. $CD=\sqrt{4^2+1^2}=\sqrt{17}\approx 4{,}1$.
+3. $E$ et $F$ ont la même ordonnée : $EF=\lvert 3-(-5)\rvert=8$.
+\end{solution}
+\end{exo}
+"""
+
+
+def test_exo_solution_hors_enonce():
+    (exo,) = extract_exo_opt(EXO_AVEC_SOLUTION)
+    assert exo["slug"] == "repérage-dans-le-plan-7"
+    assert "Calculer" in exo["enonce"]
+    assert "$AB$" in exo["enonce"]
+    # rien de la solution dans l'énoncé affiché à l'élève
+    assert "\\begin{solution}" not in exo["enonce"]
+    assert "même ordonnée" not in exo["enonce"]
+    assert "\\sqrt{9+16}" not in exo["enonce"]
+
+
+def test_exo_solution_extrait_et_convertie():
+    (exo,) = extract_exo_opt(EXO_AVEC_SOLUTION)
+    sol = exo["solution"]
+    assert "\\sqrt{9+16}" in sol
+    assert "même ordonnée" in sol
+    assert "\\begin{solution}" not in sol
+
+
+def test_exo_sans_solution():
+    (exo,) = extract_exo_opt("\\begin{exo}[mon-exo]Un énoncé simple.\\end{exo}")
+    assert exo["enonce"] == "Un énoncé simple."
+    assert exo["solution"] == ""
+
+
+def test_askme_solution_hors_enonce():
+    tex = (
+        "\\begin{askme}{ex-1}{Titre}{3e}\n"
+        "Énoncé $x$.\n"
+        "\\begin{solution}\nCorrection $x=1$.\n\\end{solution}\n"
+        "\\end{askme}"
+    )
+    (exo,) = extract_askme(tex)
+    assert exo["enonce"] == "Énoncé $x$."
+    assert "$x=1$" in exo["solution"]
+    assert "Correction" not in exo["enonce"]

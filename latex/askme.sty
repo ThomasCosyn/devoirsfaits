@@ -19,20 +19,45 @@
 % (photocopie, aperçu sur téléphone, etc.) :
 %   \usepackage[showurl]{askme}
 %
+% Solution INLINE dans un exercice (le CLI l'extrait comme correction pour le LLM,
+% elle n'est JAMAIS affichée à l'élève) :
+%   \begin{exo}[titre][slug]  % ou \begin{askme}{slug}{titre}{niveau}
+%   Énoncé...
+%   \begin{solution}
+%   1) On décompose : $120 = 2^3 \times 3 \times 5$...
+%   \end{solution}
+%   \end{exo}
+% Par défaut le bloc solution est MASQUÉ dans le PDF (feuille élève).
+% Option showsolutions : l'affiche (pour compiler le PDF corrigé) :
+%   \usepackage[showsolutions]{askme}
+%
 % Usage dans le corrigé (fichier séparé, jamais distribué) :
 %   \begin{askmecorrection}{ex-pgcd-01}
 %   1) On décompose : $120 = 2^3 \times 3 \times 5$...
 %   \end{askmecorrection}
 
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{askme}[2026/01/16 v2.1 exo clickable helper]
+\ProvidesPackage{askme}[2026/01/16 v2.2 exo clickable helper + solution masquée]
 \RequirePackage{xcolor}
 \RequirePackage{hyperref}
+\RequirePackage{comment}
 
 % Options du package
 \newif\ifaskme@showurl
 \DeclareOption{showurl}{\askme@showurltrue}
+\newif\ifaskme@showsolutions
+\DeclareOption{showsolutions}{\askme@showsolutionstrue}
 \ProcessOptions\relax
+
+% Bloc solution : invisible dans le PDF élève, affiché avec [showsolutions].
+% (\begin{solution} et \end{solution} doivent chacun être seuls sur leur ligne.)
+\ifaskme@showsolutions
+  \specialcomment{solution}{%
+    \par\vspace{6pt}\noindent\textbf{\textsc{Solution}}\par\vspace{3pt}\noindent\ignorespaces
+  }{\par\vspace{6pt}}
+\else
+  \excludecomment{solution}
+\fi
 
 % Les visionneurs compatibles ouvrent les liens dans une nouvelle fenêtre/onglet.
 % Remarque : le format PDF ne permet pas de le garantir partout ; Acrobat,
