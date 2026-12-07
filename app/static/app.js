@@ -174,7 +174,6 @@ $('#file').onchange = e => {
 /* ---- Énoncé, sortie ---- */
 if (CTX.enonce) { $('#stmt').hidden = false; $('#stmtText').innerHTML = md(CTX.enonce); }
 $('#stmtToggle').onclick = e => { const o = $('#stmt').classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', o); };
-$('#quit').onclick = () => { document.dispatchEvent(new CustomEvent('exo:quitter')); if (history.length > 1) history.back(); else location.href = '/logout'; };
 renderStep();
 const hello = addBot(); hello.innerHTML = '<p>Salut ! Dis-moi ce que tu as déjà essayé, ou à quel endroit tu bloques.</p>';
 })();

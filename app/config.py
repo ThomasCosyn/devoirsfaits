@@ -37,6 +37,10 @@ class Settings:
     LANGFUSE_PUBLIC_KEY: str = _env("LANGFUSE_PUBLIC_KEY", "")
     LANGFUSE_SECRET_KEY: str = _env("LANGFUSE_SECRET_KEY", "")
     LANGFUSE_HOST: str = _env("LANGFUSE_HOST", "https://cloud.langfuse.com")
+    # Par défaut, les traces Langfuse sont réduites aux métadonnées (pas de contenu,
+    # ids hachés) : LANGFUSE_LOG_CONTENT=true journalise le contenu complet et des
+    # ids lisibles (login) — réservé au débogage enseignant.
+    LANGFUSE_LOG_CONTENT: bool = _env("LANGFUSE_LOG_CONTENT", "false").lower() in ("1", "true", "yes")
 
     IMAGE_MAX_DIM: int = int(_env("IMAGE_MAX_DIM", "1280"))
     IMAGE_JPEG_QUALITY: int = int(_env("IMAGE_JPEG_QUALITY", "70"))
@@ -44,6 +48,10 @@ class Settings:
     @property
     def langfuse_enabled(self) -> bool:
         return bool(self.LANGFUSE_PUBLIC_KEY and self.LANGFUSE_SECRET_KEY)
+
+    @property
+    def langfuse_log_content(self) -> bool:
+        return self.LANGFUSE_LOG_CONTENT
 
 
 settings = Settings()
