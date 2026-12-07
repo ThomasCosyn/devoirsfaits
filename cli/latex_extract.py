@@ -26,6 +26,10 @@ ASKMECORRECTION_RE = re.compile(
     re.S,
 )
 
+# \begin{solution}...\end{solution} à l'intérieur d'un exo : corrigé destiné au LLM
+# (champ correction en base), JAMAIS affiché à l'élève dans l'énoncé.
+SOLUTION_RE = re.compile(r"\\begin\{solution\*?\}(.*?)\\end\{solution\*?\}", re.S)
+
 # Segment math (inline ou display) : préservé tel quel pour le rendu KaTeX.
 _MATH_SEGMENT_RE = re.compile(r"(\$\$.*?\$\$|\$[^$]*\$)", re.S)
 
@@ -40,8 +44,8 @@ _LAYOUT_REPLACEMENTS: list[tuple[str, str]] = [
     (r"\\textit\{([^{}]*)\}", r"\1"),
     (r"\\text\{([^{}]*)\}", r"\1"),
     (r"\\item\s+", "- "),
-    (r"\\begin\{itemize\}|\\begin\{enumerate\}", ""),
-    (r"\\end\{itemize\}|\\end\{enumerate\}", ""),
+    (r"\\begin\{(?:itemize|enumerate)\}(?:\[[^\]]*\])?", ""),
+    (r"\\end\{(?:itemize|enumerate)\}", ""),
     (r"\\begin\{multicols\*?\}(?:\{[^}]*\}|\[[^\]]*\])*", "\n"),
     (r"\\end\{multicols\*?\}", "\n"),
     (r"\\columnbreak(\[[^\]]*\])?", "\n"),
@@ -164,15 +168,29 @@ def latex_to_text(tex: str) -> str:
     return out.strip()
 
 
+def split_solution(body: str) -> tuple[str, str]:
+    """Sépare les blocs \\begin{solution}...\\end{solution} du corps d'un exercice.
+
+    Retourne (corps_sans_solution, solution_convertie). La solution est retirée de
+    l'énoncé : elle ne doit jamais être affichée à l'élève, seuls le LLM y a accès.
+    """
+    solutions = SOLUTION_RE.findall(body)
+    if not solutions:
+        return body, ""
+    return SOLUTION_RE.sub("", body), latex_to_text("\n".join(solutions))
+
+
 def extract_askme(tex_content: str) -> list[dict]:
     result = []
     for m in ASKME_RE.finditer(tex_content):
         slug, titre, niveau, body = m.groups()
+        enonce_body, solution = split_solution(body)
         result.append({
             "slug": slug.strip(),
             "titre": titre.strip(),
             "niveau": niveau.strip(),
-            "enonce": latex_to_text(body),
+            "enonce": latex_to_text(enonce_body),
+            "solution": solution,
         })
     return result
 
@@ -208,11 +226,13 @@ def extract_exo_opt(
             slug, titre = arg1, f"{titre_prefix} {arg1}"
         else:
             continue
+        enonce_body, solution = split_solution(m.group("body"))
         result.append({
             "slug": slug,
             "titre": titre,
             "niveau": None,
-            "enonce": latex_to_text(m.group("body")),
+            "enonce": latex_to_text(enonce_body),
+            "solution": solution,
         })
     return result
 

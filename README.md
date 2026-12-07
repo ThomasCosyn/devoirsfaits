@@ -115,12 +115,15 @@ insère l'icône cliquable, et le CLI synchronise les énoncés/corrections vers
 \usepackage{askme}
 \askmesetup{assistant.mondomaine.fr}
 ...
-% feuille élève
-\begin{askme}{ex-pgcd-01}{Exercice 1}{3e}
+% feuille élève — la solution inline alimente le LLM, jamais l'élève
+\begin{exo}[Exercice 1][ex-pgcd-01]   % ou \begin{askme}{ex-pgcd-01}{Exercice 1}{3e}
 Déterminer le PGCD de 120 et 84...
-\end{askme}
+\begin{solution}
+1) On décompose : $120 = 2^3 \times 3 \times 5$...
+\end{solution}
+\end{exo}
 
-% corrigé (fichier séparé, jamais distribué)
+% corrigé (fichier séparé, jamais distribué) — prioritaire sur la solution inline
 \begin{askmecorrection}{ex-pgcd-01}
 1) On décompose : $120 = 2^3 \times 3 \times 5$...
 \end{askmecorrection}
@@ -129,6 +132,11 @@ Déterminer le PGCD de 120 et 84...
 ```bash
 python cli/manage.py sync feuille.tex corrige.tex   # upsert énoncés + corrections
 ```
+
+Le bloc `\begin{solution}...\end{solution}` est **masqué dans le PDF élève** (pour l'afficher,
+compiler le corrigé avec `\usepackage[showsolutions]{askme}`). Côté assistant, le CLI extrait
+la solution hors de l'énoncé et la stocke comme `correction` : elle n'est injectée que dans le
+prompt du LLM, jamais dans la page envoyée à l'élève.
 
 La conversion LaTeX → texte lisible (frac → a/b, `\times` → ×, etc.) est automatique.
 L'icône 🧭 du PDF pointe vers `/e/ex-pgcd-01` ; la correction n'existe **que** côté serveur —
