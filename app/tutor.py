@@ -423,12 +423,15 @@ def _redacted_input(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def make_stream_fn(
     *, session_id: str, user_id: str, tags: list[str], metadata: dict[str, Any]
 ) -> StreamFn:
-    """Fabrique une fonction de streaming ; les traces Langfuse ne contiennent que des
-    métadonnées (rôles, tailles, usage) — jamais le contenu des messages."""
+    """Fabrique une fonction de streaming. Par défaut, les traces Langfuse ne
+    contiennent que des métadonnées (rôles, tailles, usage) — jamais le contenu des
+    messages ; si settings.LANGFUSE_LOG_CONTENT est activé (débogage enseignant),
+    le contenu complet est journalisé."""
 
     async def stream_fn(messages: list[dict[str, Any]]) -> AsyncIterator[str]:
         client = get_client()
         lf = get_langfuse()
+        log_content = settings.LANGFUSE_LOG_CONTENT
         if lf is not None:
             from langfuse import propagate_attributes
 
@@ -448,7 +451,7 @@ def make_stream_fn(
                 generation = lf.start_observation(
                     name="chat-completion",
                     as_type="generation",
-                    input=_redacted_input(messages),
+                    input=messages if log_content else _redacted_input(messages),
                     model=settings.MISTRAL_MODEL,
                     model_parameters={
                         "max_tokens": settings.MISTRAL_MAX_TOKENS,
@@ -492,7 +495,11 @@ def make_stream_fn(
             except Exception:
                 if generation is not None:
                     generation.update(
-                        output="".join(collected) and "[contenu non journalisé]",
+                        output=(
+                            "".join(collected)
+                            if log_content
+                            else ("".join(collected) and "[contenu non journalisé]")
+                        ),
                         level="ERROR",
                         status_message="échec du streaming de la complétion",
                     )
@@ -500,7 +507,7 @@ def make_stream_fn(
                 raise
             if generation is not None:
                 generation.update(
-                    output="[contenu non journalisé]",
+                    output="".join(collected) if log_content else "[contenu non journalisé]",
                     usage_details=usage_details or None,
                 )
                 generation.end()

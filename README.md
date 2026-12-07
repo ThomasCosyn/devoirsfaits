@@ -103,8 +103,9 @@ Sortie : flux de **texte brut** (chunked, `text/plain`) markdown + LaTeX, avec b
 `<etape n=".." total=".."/>` en tête de chaque réponse et blocs interactifs
 ` ```brouillon {json}``` `. `niveau_indice` : 0 = socratique, 1 = notion, 2 = méthode,
 3 = première étape faite. L'ancien endpoint SSE `POST /api/chat/{slug}` reste fonctionnel
-(front legacy). Aucun contenu de message n'est stocké ni journalisé en clair côté serveur
-(traces Langfuse réduites aux métadonnées, ids hachés).
+(front legacy). Par défaut, aucun contenu de message n'est journalisé en clair dans Langfuse
+(traces réduites aux métadonnées, ids hachés) ; `LANGFUSE_LOG_CONTENT=true` dans le `.env`
+journalise le contenu complet avec des ids lisibles (login), pour le débogage enseignant.
 
 ## Workflow LaTeX (source unique, pas de double saisie)
 
