@@ -346,10 +346,16 @@ async def chat_v2_endpoint(request: Request, payload: ChatRequestIn):
         history, dict(eleve), dict(exercice), niveau_indice, image_dataurl
     )
 
-    session_hash = hashlib.sha256(
-        f"{eleve['login']}:{exercice['slug'] or 'libre'}".encode()
-    ).hexdigest()[:12]
-    user_hash = hashlib.sha256(eleve["login"].encode()).hexdigest()[:16]
+    if settings.langfuse_log_content:
+        # Débogage enseignant : ids lisibles (login) dans Langfuse.
+        session_id = f"conv-{eleve['login']}-{exercice['slug'] or 'libre'}"
+        user_id = eleve["login"]
+    else:
+        session_hash = hashlib.sha256(
+            f"{eleve['login']}:{exercice['slug'] or 'libre'}".encode()
+        ).hexdigest()[:12]
+        session_id = f"conv-{session_hash}"
+        user_id = hashlib.sha256(eleve["login"].encode()).hexdigest()[:16]
     tags = ["devoirsfaits-v2", exercice.get("niveau_nom") or "libre", exercice.get("slug") or "libre"]
     metadata = {
         "niveau": exercice.get("niveau_nom"),
@@ -361,8 +367,8 @@ async def chat_v2_endpoint(request: Request, payload: ChatRequestIn):
         "statut_exercice": exercice.get("statut"),
     }
     stream_fn = make_stream_fn(
-        session_id=f"conv-{session_hash}",
-        user_id=user_hash,
+        session_id=session_id,
+        user_id=user_id,
         tags=tags,
         metadata=metadata,
     )
