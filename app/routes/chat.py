@@ -55,17 +55,24 @@ def _get_exercice(slug: str):
             "niveau_nom": None,
             "classe_nom": None,
             "annee_scolaire": None,
+            "figures": [],
         }
     exo = query_one(
         """
         SELECT x.id, x.niveau_id, x.slug, x.titre, x.enonce, x.correction,
                x.chapitre_id, x.reponse_finale, x.methode, x.etapes, x.statut,
+               x.figures_tikz,
                n.nom AS niveau_nom, n.programme
         FROM devoirsfaits.exercices x JOIN devoirsfaits.niveaux n ON n.id = x.niveau_id
         WHERE x.slug = %s
         """,
         (slug,),
     )
+    if exo:
+        try:
+            exo["figures"] = json.loads(exo.pop("figures_tikz") or "[]")
+        except (TypeError, json.JSONDecodeError):
+            exo["figures"] = []
     if exo:
         exo["chapitres"] = query_db(
             """

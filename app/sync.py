@@ -7,6 +7,7 @@ Logique partagée entre :
 """
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -83,18 +84,19 @@ def sync_tex_files(
                 or exo.get("solution")
                 or (existing["correction"] if existing else "")
             )
+            figures_tikz = json.dumps(exo.get("figures") or [], ensure_ascii=False)
             if existing:
                 db.execute(
                     "UPDATE devoirsfaits.exercices SET niveau_id = %s, titre = %s, "
-                    "enonce = %s, correction = %s WHERE id = %s",
-                    (niveau_id, exo["titre"], exo["enonce"], correction, existing["id"]),
+                    "enonce = %s, correction = %s, figures_tikz = %s WHERE id = %s",
+                    (niveau_id, exo["titre"], exo["enonce"], correction, figures_tikz, existing["id"]),
                 )
                 updated += 1
             else:
                 db.execute(
-                    "INSERT INTO devoirsfaits.exercices (niveau_id, slug, titre, enonce, correction) "
-                    "VALUES (%s, %s, %s, %s, %s)",
-                    (niveau_id, slug, exo["titre"], exo["enonce"], correction),
+                    "INSERT INTO devoirsfaits.exercices (niveau_id, slug, titre, enonce, correction, figures_tikz) "
+                    "VALUES (%s, %s, %s, %s, %s, %s)",
+                    (niveau_id, slug, exo["titre"], exo["enonce"], correction, figures_tikz),
                 )
                 created += 1
         for slug, correction in corrections.items():

@@ -162,3 +162,13 @@ def test_tikzpicture_non_supporte_repli_figure():
     out = latex_to_text(r"Texte. \begin{tikzpicture}\fill[red] circle(1);\end{tikzpicture} Fin.")
     assert "[figure]" in out
     assert "tikzpicture" not in out
+
+
+def test_figures_tikz_brutes_extraites_pour_le_llm():
+    (exo,) = extract_exo_opt(EXO_TIKZ)
+    assert len(exo["figures"]) == 1
+    fig = exo["figures"][0]
+    assert fig["options"] == "x=.42cm,y=.42cm"
+    assert "\\foreach" in fig["tikz"] and "(-3,2)/A/above left" in fig["tikz"]
+    # la source tikz n'a pas été aplatie dans l'énoncé (qui contient le SVG)
+    assert "foreach" not in exo["enonce"]

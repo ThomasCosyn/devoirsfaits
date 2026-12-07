@@ -317,6 +317,15 @@ def latex_to_text(tex: str) -> str:
     return out.strip()
 
 
+def _extract_figures(body: str) -> list[dict]:
+    """Sources tikz brutes des figures de l'exercice (transmises telles quelles
+    au LLM dans le prompt ; l'élève, lui, voit le SVG rendu)."""
+    return [
+        {"options": (m.group(1) or "").strip(), "tikz": m.group(2).strip()}
+        for m in _TIKZ_RE.finditer(body)
+    ]
+
+
 def split_solution(body: str) -> tuple[str, str]:
     """Sépare les blocs \\begin{solution}...\\end{solution} du corps d'un exercice.
 
@@ -340,6 +349,7 @@ def extract_askme(tex_content: str) -> list[dict]:
             "niveau": niveau.strip(),
             "enonce": latex_to_text(enonce_body),
             "solution": solution,
+            "figures": _extract_figures(body),
         })
     return result
 
@@ -382,6 +392,7 @@ def extract_exo_opt(
             "niveau": None,
             "enonce": latex_to_text(enonce_body),
             "solution": solution,
+            "figures": _extract_figures(m.group("body")),
         })
     return result
 
