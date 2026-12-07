@@ -135,6 +135,15 @@ HINT_LEVELS = {
 }
 
 
+FIGURE_IMG_RE = re.compile(r"!\[[^\]]*\]\(data:image/svg\+xml;base64,[A-Za-z0-9+/=]+\)")
+
+
+def enonce_for_prompt(enonce: str) -> str:
+    """Énoncé pour le prompt du LLM : les figures SVG embarquées (data URI, lourdes
+    et illisibles pour un modèle texte) sont remplacées par le marqueur [figure]."""
+    return FIGURE_IMG_RE.sub("[figure]", enonce or "")
+
+
 def parse_etapes(raw: Any) -> list[str]:
     if not raw:
         return []
@@ -221,7 +230,7 @@ def build_tutor_context(eleve: dict, exercice: dict, niveau_indice: int) -> str:
         parts.append(
             "### Exercice sur lequel il est bloqué\n"
             f"- Titre : {exercice['titre']}\n"
-            f"- Énoncé :\n{exercice['enonce']}"
+            f"- Énoncé :\n{enonce_for_prompt(exercice['enonce'])}"
         )
         parts.append(build_reference_block(exercice))
     parts.append(build_hint_block(niveau_indice))
@@ -530,7 +539,7 @@ def build_generation_messages(exercice: dict) -> list[dict[str, str]]:
     user = (
         f"Niveau : {exercice.get('niveau_nom') or '?'}\n"
         f"Titre : {exercice.get('titre') or ''}\n"
-        f"Énoncé :\n{exercice.get('enonce') or ''}\n"
+        f"Énoncé :\n{enonce_for_prompt(exercice.get('enonce') or '')}\n"
     )
     if exercice.get("correction"):
         user += f"\nCorrigé de l'enseignant (référence) :\n{exercice['correction']}\n"

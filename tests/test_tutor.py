@@ -141,6 +141,12 @@ def test_pas_de_redaction_aux_autres_niveaux():
 # ------------------------------------------------------------- blocs de prompt
 
 
+def test_enonce_for_prompt_remplace_figure_svg():
+    enonce = "Lire le repère :\n![figure](data:image/svg+xml;base64,AAAA)\nsuite $x$."
+    assert tutor.enonce_for_prompt(enonce) == "Lire le repère :\n[figure]\nsuite $x$."
+    assert tutor.enonce_for_prompt("") == ""
+
+
 def test_bloc_reference_valide_contient_champs():
     exo = {
         "statut": "valide",
