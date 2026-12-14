@@ -127,6 +127,80 @@ def cmd_set_chapitre_exercice(args):
     print(f"Exercice {args.slug} rattaché à {len(ids)} chapitre(s).")
 
 
+def cmd_add_feuille(args):
+    init_db()
+    niveau = query_one("SELECT id FROM devoirsfaits.niveaux WHERE nom = %s", (args.niveau,))
+    if not niveau:
+        sys.exit(f"Niveau {args.niveau} inconnu (cr\u00e9ez-le avec add-niveau).")
+    with get_db() as db:
+        db.execute(
+            """
+            INSERT INTO devoirsfaits.feuilles (niveau_id, slug, titre, type)
+            VALUES (%s, %s, %s, %s)
+            ON CONFLICT (slug) DO UPDATE
+            SET niveau_id = EXCLUDED.niveau_id, titre = EXCLUDED.titre, type = EXCLUDED.type
+            """,
+            (niveau["id"], args.slug, args.titre, args.type),
+        )
+    print(f"Feuille \u00ab {args.titre} \u00bb ({args.slug}, type {args.type}) enregistr\u00e9e pour {args.niveau}.")
+
+
+def cmd_list_feuilles(args):
+    if args.niveau:
+        rows = query_db(
+            """
+            SELECT f.slug, f.titre, f.type, n.nom AS niveau, COUNT(x.id) AS nb_exercices
+            FROM devoirsfaits.feuilles f
+            JOIN devoirsfaits.niveaux n ON n.id = f.niveau_id
+            LEFT JOIN devoirsfaits.exercices x ON x.feuille_id = f.id
+            WHERE n.nom = %s
+            GROUP BY f.id, n.nom ORDER BY f.created_at DESC, f.id DESC
+            """,
+            (args.niveau,),
+        )
+    else:
+        rows = query_db(
+            """
+            SELECT f.slug, f.titre, f.type, n.nom AS niveau, COUNT(x.id) AS nb_exercices
+            FROM devoirsfaits.feuilles f
+            JOIN devoirsfaits.niveaux n ON n.id = f.niveau_id
+            LEFT JOIN devoirsfaits.exercices x ON x.feuille_id = f.id
+            GROUP BY f.id, n.nom ORDER BY n.nom, f.created_at DESC, f.id DESC
+            """
+        )
+    if not rows:
+        print("Aucune feuille.")
+        return
+    print(f"{'SLUG':<24} {'TYPE':<9} {'NIVEAU':<8} {'EXOS':>4}  TITRE")
+    for r in rows:
+        print(f"{r['slug']:<24} {r['type']:<9} {r['niveau']:<8} {r['nb_exercices']:>4}  {r['titre']}")
+
+
+def cmd_set_feuille_exercice(args):
+    """Rattache un exercice à une feuille (feuille vide = détacher)."""
+    init_db()
+    exo = query_one("SELECT id FROM devoirsfaits.exercices WHERE slug = %s", (args.slug,))
+    if not exo:
+        sys.exit(f"Exercice {args.slug} inconnu.")
+    feuille_id = None
+    if args.feuille:
+        feuille = query_one(
+            "SELECT id FROM devoirsfaits.feuilles WHERE slug = %s", (args.feuille,)
+        )
+        if not feuille:
+            sys.exit(f"Feuille {args.feuille} inconnue (cr\u00e9ez-la avec add-feuille).")
+        feuille_id = feuille["id"]
+    with get_db() as db:
+        db.execute(
+            "UPDATE devoirsfaits.exercices SET feuille_id = %s WHERE id = %s",
+            (feuille_id, exo["id"]),
+        )
+    if feuille_id:
+        print(f"Exercice {args.slug} rattach\u00e9 \u00e0 la feuille {args.feuille}.")
+    else:
+        print(f"Exercice {args.slug} d\u00e9tach\u00e9 de toute feuille.")
+
+
 def cmd_import_chapitres(args):
     """Importe tous les .txt d'un dossier : nom de fichier = titre du chapitre.
     Convention : les fichiers préfixés « transversal- » sont injectés pour tous
@@ -703,6 +777,22 @@ def main():
     p.add_argument("niveau")
     p.add_argument("chapitres", nargs="+")
     p.set_defaults(fn=cmd_set_chapitre_exercice)
+
+    p = sub.add_parser("add-feuille", help="Cr\u00e9er une feuille d'exercices (feuille/DM/interro)")
+    p.add_argument("niveau")
+    p.add_argument("slug")
+    p.add_argument("--titre", required=True)
+    p.add_argument("--type", default="feuille", choices=["feuille", "dm", "interro", "autre"])
+    p.set_defaults(fn=cmd_add_feuille)
+
+    p = sub.add_parser("list-feuilles", help="Lister les feuilles et leur nombre d'exercices")
+    p.add_argument("--niveau")
+    p.set_defaults(fn=cmd_list_feuilles)
+
+    p = sub.add_parser("set-feuille-exercice", help="Rattacher un exercice \u00e0 une feuille (feuille omise = d\u00e9tacher)")
+    p.add_argument("slug")
+    p.add_argument("feuille", nargs="?")
+    p.set_defaults(fn=cmd_set_feuille_exercice)
 
     p = sub.add_parser("add-class", help="Créer une classe rattachée à un niveau")
     p.add_argument("classe")

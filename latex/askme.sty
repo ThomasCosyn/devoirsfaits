@@ -83,6 +83,11 @@
 % \begin{exo}[slug] du même fichier (lu par le CLI au moment du sync).
 \newcommand{\askmeniveau}[1]{}
 
+% \askmefeuille[type]{slug}{titre} : déclare la feuille (feuille/dm/interro/autre)
+% à laquelle appartiennent les exercices du fichier (lu par le CLI au sync).
+% Inerte dans le PDF.
+\newcommand{\askmefeuille}[3][feuille]{\typeout{askmefeuille #1 #2 #3}}
+
 % Lien cliquable autonome (nouvel onglet) vers un exercice,
 % à utiliser dans vos propres environnements, ex. : \askmelink{mon-slug}
 \newcommand{\askmelink}[1]{%

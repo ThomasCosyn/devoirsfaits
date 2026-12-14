@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>exo — Mes feuilles</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧭</text></svg>">
+<link rel="manifest" href="/static/manifest.webmanifest">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#17402e">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1411">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="exo">
+<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/static/styles.css?v=7">
+</head>
+<body>
+<div class="app home">
+  <header class="home-head">
+    <div class="brand"><span class="logo">🧭</span><span class="brandname">exo</span></div>
+    <nav class="homelinks">
+      <a href="/compte/changer-mdp">Mot de passe</a>
+      <a href="/logout">Déconnexion</a>
+    </nav>
+  </header>
+
+  <main class="home-main">
+    <h1 class="hello">Bonjour {{ eleve.prenom }} 👋</h1>
+    <p class="sub">Choisis une feuille, puis un exercice : l'assistant t'aidera pas à pas.</p>
+
+    {% if feuilles %}
+    <section class="flist" aria-label="Mes feuilles">
+      {% for f in feuilles %}
+      <a class="fcard" href="/f/{{ f.slug }}">
+        <span class="badge t-{{ f.type }}">{{ f.type_label }}{% if eleve.est_prof and f.niveau_nom %} · {{ f.niveau_nom }}{% endif %}</span>
+        <span class="ftitre">{{ f.titre }}</span>
+        <span class="fmeta">{{ f.exercices|length }} exercice{{ 's' if f.exercices|length > 1 }}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>
+      </a>
+      {% endfor %}
+    </section>
+    {% endif %}
+
+    {% if exercices_seuls %}
+    <h2 class="sect">Exercices seuls</h2>
+    <section class="flist" aria-label="Exercices sans feuille">
+      {% for x in exercices_seuls %}
+      <a class="fcard slim" href="/e/{{ x.slug }}">
+        <span class="ftitre">🧭 {{ x.titre }}</span>
+        <span class="fmeta"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>
+      </a>
+      {% endfor %}
+    </section>
+    {% endif %}
+
+    <a class="fcard libre" href="/e/libre">
+      <span class="badge t-libre">Libre</span>
+      <span class="ftitre">Exercice libre</span>
+      <span class="fmeta">Un énoncé sous les yeux ? Recopie-le ou photographie-le<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>
+    </a>
+
+    {% if not feuilles and not exercices_seuls %}
+    <p class="empty">Aucune feuille pour l'instant — reviens bientôt !</p>
+    {% endif %}
+  </main>
+</div>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');</script>
+</body>
+</html>

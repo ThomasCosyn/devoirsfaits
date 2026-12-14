@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{ feuille.titre }} — exo</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧭</text></svg>">
+<link rel="manifest" href="/static/manifest.webmanifest">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#17402e">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1411">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="exo">
+<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/static/styles.css?v=7">
+</head>
+<body>
+<div class="app home">
+  <header class="home-head">
+    <div class="brand"><span class="logo">🧭</span><span class="brandname">exo</span></div>
+    <nav class="homelinks">
+      <a href="/">Toutes mes feuilles</a>
+      <a href="/logout">Déconnexion</a>
+    </nav>
+  </header>
+
+  <main class="home-main">
+    <a class="backlink" href="/">← Toutes mes feuilles</a>
+    <h1 class="hello"><span class="badge t-{{ feuille.type }}">{{ feuille.type_label }}</span> {{ feuille.titre }}</h1>
+    <p class="sub">Choisis l'exercice sur lequel tu travailles.</p>
+
+    {% if feuille.exercices %}
+    <section class="flist" aria-label="Exercices de la feuille">
+      {% for x in feuille.exercices %}
+      <a class="fcard slim" href="/e/{{ x.slug }}">
+        <span class="ftitre">🧭 {{ x.titre }}</span>
+        <span class="fmeta"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>
+      </a>
+      {% endfor %}
+    </section>
+    {% else %}
+    <p class="empty">Aucun exercice dans cette feuille pour l'instant.</p>
+    {% endif %}
+  </main>
+</div>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');</script>
+</body>
+</html>

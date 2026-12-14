@@ -122,4 +122,4 @@ async def changer_mdp(
             "UPDATE devoirsfaits.eleves SET password_hash = %s WHERE id = %s",
             (hash_password(nouveau), eleve["id"]),
         )
-    return RedirectResponse("/e/libre", status_code=303)
+    return RedirectResponse("/", status_code=303)

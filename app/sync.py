@@ -18,6 +18,7 @@ from cli.latex_extract import (  # noqa: E402
     extract_askme,
     extract_askmecorrection,
     extract_exo_opt,
+    extract_feuille,
 )
 
 from app.db import get_db, query_one  # noqa: E402
@@ -39,7 +40,9 @@ def sync_tex_files(
     """fichiers : liste (nom de fichier, contenu utf-8). Retourne un récapitulatif."""
     exercices: dict[str, dict] = {}
     corrections: dict[str, str] = {}
+    feuilles_meta: dict[str, dict] = {}
     for _nom, content in fichiers:
+        feuille = extract_feuille(content)
         exos = extract_askme(content)
         exos += extract_exo_opt(content, env_names=exo_envs)
         cors = extract_askmecorrection(content)
@@ -48,6 +51,9 @@ def sync_tex_files(
                 continue
             if not exo.get("niveau") and niveau:
                 exo["niveau"] = niveau
+            if feuille:
+                exo["feuille_slug"] = feuille["slug"]
+                feuilles_meta.setdefault(feuille["slug"], feuille)
             exercices[exo["slug"]] = exo
         corrections.update(cors)
 
@@ -64,6 +70,7 @@ def sync_tex_files(
 
     created, updated = 0, 0
     ignored: list[str] = []
+    feuilles: list[dict] = []
     with get_db() as db:
         for slug, exo in exercices.items():
             niveau_id = _resolve_niveau_id(exo.get("niveau"))
@@ -73,6 +80,21 @@ def sync_tex_files(
                     "créez-le d'abord avec add-niveau)"
                 )
                 continue
+            feuille_id = None
+            feuille_slug = exo.get("feuille_slug")
+            if feuille_slug and feuille_slug in feuilles_meta:
+                meta = feuilles_meta[feuille_slug]
+                cur = db.execute(
+                    """
+                    INSERT INTO devoirsfaits.feuilles (niveau_id, slug, titre, type)
+                    VALUES (%s, %s, %s, %s)
+                    ON CONFLICT (slug) DO UPDATE SET titre = EXCLUDED.titre, type = EXCLUDED.type
+                    RETURNING id
+                    """,
+                    (niveau_id, feuille_slug, meta["titre"], meta["type"]),
+                )
+                feuille_id = cur.fetchone()["id"]
+                feuilles.append({"slug": feuille_slug, "titre": meta["titre"], "type": meta["type"]})
             existing = query_one(
                 "SELECT id, correction FROM devoirsfaits.exercices WHERE slug = %s", (slug,)
             )
@@ -85,16 +107,16 @@ def sync_tex_files(
             )
             if existing:
                 db.execute(
-                    "UPDATE devoirsfaits.exercices SET niveau_id = %s, titre = %s, "
+                    "UPDATE devoirsfaits.exercices SET niveau_id = %s, feuille_id = %s, titre = %s, "
                     "enonce = %s, correction = %s WHERE id = %s",
-                    (niveau_id, exo["titre"], exo["enonce"], correction, existing["id"]),
+                    (niveau_id, feuille_id, exo["titre"], exo["enonce"], correction, existing["id"]),
                 )
                 updated += 1
             else:
                 db.execute(
-                    "INSERT INTO devoirsfaits.exercices (niveau_id, slug, titre, enonce, correction) "
-                    "VALUES (%s, %s, %s, %s, %s)",
-                    (niveau_id, slug, exo["titre"], exo["enonce"], correction),
+                    "INSERT INTO devoirsfaits.exercices (niveau_id, feuille_id, slug, titre, enonce, correction) "
+                    "VALUES (%s, %s, %s, %s, %s, %s)",
+                    (niveau_id, feuille_id, slug, exo["titre"], exo["enonce"], correction),
                 )
                 created += 1
         for slug, correction in corrections.items():
@@ -107,4 +129,4 @@ def sync_tex_files(
                         "UPDATE devoirsfaits.exercices SET correction = %s WHERE id = %s",
                         (correction, existing["id"]),
                     )
-    return {"created": created, "updated": updated, "ignored": ignored}
+    return {"created": created, "updated": updated, "ignored": ignored, "feuilles": feuilles}

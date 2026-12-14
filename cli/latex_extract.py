@@ -26,6 +26,14 @@ ASKMECORRECTION_RE = re.compile(
     re.S,
 )
 
+# \askmefeuille[type]{slug}{titre} : déclare la feuille (feuille/dm/interro/autre)
+# à laquelle appartiennent les exercices du fichier. Lu par le CLI au sync.
+ASKMEFEUILLE_RE = re.compile(
+    r"\\askmefeuille(?:\[([^\]]*)\])?\{([^}]*)\}\{([^}]*)\}",
+)
+
+FEUILLE_TYPES = ("feuille", "dm", "interro", "autre")
+
 # \begin{solution}...\end{solution} à l'intérieur d'un exo : corrigé destiné au LLM
 # (champ correction en base), JAMAIS affiché à l'élève dans l'énoncé.
 SOLUTION_RE = re.compile(r"\\begin\{solution\*?\}(.*?)\\end\{solution\*?\}", re.S)
@@ -235,6 +243,23 @@ def extract_exo_opt(
             "solution": solution,
         })
     return result
+
+
+def extract_feuille(tex_content: str) -> dict | None:
+    """Extrait le marqueur \\askmefeuille[type]{slug}{titre} d'un fichier .tex.
+
+    Retourne {"slug", "titre", "type"} ou None si le fichier ne déclare pas de feuille.
+    """
+    m = ASKMEFEUILLE_RE.search(tex_content)
+    if not m:
+        return None
+    type_ = (m.group(1) or "feuille").strip().lower()
+    if type_ not in FEUILLE_TYPES:
+        type_ = "autre"
+    slug = m.group(2).strip()
+    if not slug:
+        return None
+    return {"slug": slug, "titre": m.group(3).strip() or slug, "type": type_}
 
 
 def parse_tex_file(path: str) -> tuple[list[dict], dict[str, str]]:
