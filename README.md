@@ -1,7 +1,9 @@
 # exo — Assistant pédagogique pour feuilles d'exercices
 
 Assistant conversationnel destiné aux élèves bloqués sur une feuille d'exercices (LaTeX compilée en PDF).
-Un petit symbole cliquable inséré à côté de chaque énoncé ouvre l'assistant, qui connaît déjà
+À l'URL racine, l'élève connecté choisit sa feuille (feuille/DM/interro) puis l'exercice concerné ;
+un mode « exercice libre » permet aussi de partir d'un énoncé recopié ou photographié.
+Un petit symbole cliquable inséré à côté de chaque énoncé dans le PDF ouvre directement l'assistant, qui connaît déjà
 l'élève, sa classe, le programme de l'année et l'énoncé de l'exercice ciblé.
 
 ## Principe pédagogique
@@ -33,8 +35,8 @@ app/
   langfuse_ext.py   Init Langfuse
   routes/
     auth.py         Login/logout
-    chat.py         Chat streaming SSE + upload photo
-  templates/        HTML mobile-first (Jinja2) — chat.html (front v2), chat-legacy.html (ancien front)
+    chat.py         Chat streaming SSE + upload photo, catalogue des feuilles (/ et /f/{slug})
+  templates/        HTML mobile-first (Jinja2) — chat.html (front v2), feuilles.html/feuille.html (catalogue), chat-legacy.html (ancien front)
   static/           CSS/JS minimal (styles.css/app.js = front v2, style.css/chat.js = legacy)
 cli/
   manage.py         CLI enseignant : élèves, classes, exercices, programmes, réponses de référence
@@ -69,6 +71,9 @@ python cli/manage.py add-niveau 2nd
 python cli/manage.py set-programme 2nd --fichier programme-2nd.txt
 python cli/manage.py add-class 2nd10 --niveau 2nd --annee 2025-2026
 python cli/manage.py sync feuille.tex corrige.tex     # exercices depuis LaTeX
+python cli/manage.py add-feuille 2nd dm-3 --titre "DM n°3" --type dm   # une feuille
+python cli/manage.py list-feuilles [--niveau 2nd]
+python cli/manage.py set-feuille-exercice ex-pgcd-01 dm-3   # rattache (feuille omise = détacher)
 # Base non joignable depuis votre poste (architecture conteneurisée, base en
 # private network) ? La synchro passe par le serveur déployé (compte prof) :
 python cli/manage.py sync-remote https://assistant.votredomaine.fr feuille.tex corrige.tex --login <compte-prof>
@@ -143,11 +148,28 @@ La conversion LaTeX → texte lisible (frac → a/b, `\times` → ×, etc.) est 
 L'icône 🧭 du PDF pointe vers `/e/ex-pgcd-01` ; la correction n'existe **que** côté serveur —
 rien de sensible dans le PDF ou l'URL.
 
+## Feuilles d'exercices (catalogue élève)
+
+L'URL racine `/` sert le **catalogue** : une carte par feuille d'exercices (titre + type :
+feuille, DM, interro, autre), chaque carte menant à la liste de ses exercices (`/f/{slug}` →
+`/e/{slug}`), plus les exercices non rattachés à une feuille et un accès « exercice libre ».
+Les élèves ne voient que les feuilles de leur niveau (les comptes prof voient tout).
+
+Une feuille se déclare dans le `.tex` (marqueur inerte dans le PDF, lu au sync) :
+
+```latex
+\askmefeuille[dm]{dm-3}{DM n°3 — équations}   % type : feuille (défaut) | dm | interro | autre
+```
+
+Tous les exercices du fichier sont alors rattachés à cette feuille. Sans marqueur, les
+exercices restent « seuls » (section dédiée du catalogue). On peut aussi créer/rattacher
+des feuilles depuis la CLI (`add-feuille`, `set-feuille-exercice`, voir plus haut).
+
 ## Mode exercice libre
 
-Si l'élève arrive sur l'assistant sans passer par une feuille (`/` → `/e/libre`),
-l'assistant lui demande de recopier ou photographier son énoncé, puis applique
-la même méthode socratique. Une conversation distincte est créée pour chaque session libre.
+Depuis le catalogue (`/` → « Exercice libre », URL `/e/libre`), l'assistant demande à l'élève
+de recopier ou photographier son énoncé, puis applique la même méthode socratique.
+Une conversation distincte est créée pour chaque session libre.
 
 ## Garde-fous anti-détournement
 

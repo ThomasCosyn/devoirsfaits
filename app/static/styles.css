@@ -69,4 +69,32 @@ textarea::placeholder{color:var(--muted)}
 .send{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:var(--lime);color:var(--lime-ink);display:grid;place-items:center;cursor:pointer;transition:transform .15s}
 .send:hover:not(:disabled){transform:scale(1.07)}
 
+.home{--gutter:max(14px,calc((100% - 780px)/2))}
+.home-head{display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top,0px)) var(--gutter) 6px}
+.brand{display:flex;align-items:center;gap:8px}
+.brand .logo{font-size:26px}
+.brandname{font:800 24px "Bricolage Grotesque",Figtree,sans-serif;letter-spacing:-.02em}
+.homelinks{display:flex;gap:14px}
+.homelinks a{font-size:13px;font-weight:600;color:var(--muted);text-decoration:none}
+.homelinks a:hover{color:var(--accent-2)}
+.home-main{flex:1;overflow-y:auto;padding:8px var(--gutter) calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px}
+.hello{font:800 clamp(26px,6vw,34px) "Bricolage Grotesque",Figtree,sans-serif;letter-spacing:-.02em;margin:10px 0 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sub{margin:0 0 8px;color:var(--muted);font-size:16px}
+.sect{font:700 13px Figtree,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:14px 0 0}
+.flist{display:flex;flex-direction:column;gap:10px}
+.fcard{display:flex;flex-direction:column;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;text-decoration:none;color:var(--ink);transition:transform .15s,border-color .15s;animation:rise .4s cubic-bezier(.2,.8,.2,1) both}
+.fcard:hover{transform:translateY(-1px);border-color:var(--accent-2)}
+.fcard.slim{flex-direction:row;align-items:center;justify-content:space-between;gap:10px}
+.ftitre{font:700 17px "Bricolage Grotesque",Figtree,sans-serif;letter-spacing:-.01em}
+.fmeta{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:var(--muted)}
+.badge{align-self:flex-start;font:800 11px Figtree,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--accent-2);background:var(--slot);padding:3px 9px;border-radius:99px}
+.badge.t-dm{color:#7a4a00;background:#f7e8c8}
+.badge.t-interro{color:#8a1f3d;background:#f9dfe6}
+.badge.t-autre{color:var(--muted);background:var(--line)}
+.badge.t-libre{color:var(--lime-ink);background:var(--accent)}
+.fcard.libre{border-style:dashed;border-width:2px}
+.backlink{font-size:14px;font-weight:600;color:var(--muted);text-decoration:none;margin-top:4px}
+.backlink:hover{color:var(--accent-2)}
+.empty{color:var(--muted);font-size:16px;text-align:center;padding:24px 0}
+
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

@@ -46,7 +46,7 @@ def test_changer_mdp_succes(monkeypatch):
         follow_redirects=False,
     )
     assert r.status_code == 303
-    assert r.headers["location"] == "/e/libre"
+    assert r.headers["location"] == "/"
     assert any("UPDATE devoirsfaits.eleves SET password_hash" in sql for sql, _ in fake_db.executed)
 
 

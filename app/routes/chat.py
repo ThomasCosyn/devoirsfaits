@@ -38,6 +38,74 @@ MAX_IMAGE_BYTES = 12 * 1024 * 1024
 
 LIBRE_SLUG = "libre"
 
+FEUILLE_TYPE_LABELS = {
+    "feuille": "Feuille",
+    "dm": "DM",
+    "interro": "Interro",
+    "autre": "Autre",
+}
+
+
+def _get_feuilles_catalog(eleve) -> list[dict]:
+    """Feuilles visibles par l'élève (son niveau, toutes pour un prof),
+    chacune avec ses exercices."""
+    if eleve.get("est_prof"):
+        feuilles = query_db(
+            """
+            SELECT f.id, f.slug, f.titre, f.type, n.nom AS niveau_nom
+            FROM devoirsfaits.feuilles f
+            JOIN devoirsfaits.niveaux n ON n.id = f.niveau_id
+            ORDER BY f.created_at DESC, f.id DESC
+            """
+        )
+    else:
+        feuilles = query_db(
+            """
+            SELECT f.id, f.slug, f.titre, f.type, n.nom AS niveau_nom
+            FROM devoirsfaits.feuilles f
+            JOIN devoirsfaits.niveaux n ON n.id = f.niveau_id
+            WHERE f.niveau_id = %s
+            ORDER BY f.created_at DESC, f.id DESC
+            """,
+            (eleve["niveau_id"],),
+        )
+    for f in feuilles:
+        f["type_label"] = FEUILLE_TYPE_LABELS.get(f["type"], f["type"])
+        f["exercices"] = query_db(
+            """
+            SELECT slug, titre FROM devoirsfaits.exercices
+            WHERE feuille_id = %s ORDER BY id
+            """,
+            (f["id"],),
+        )
+    return feuilles
+
+
+def _get_exercices_sans_feuille(eleve) -> list[dict]:
+    if eleve.get("est_prof"):
+        return query_db(
+            "SELECT slug, titre FROM devoirsfaits.exercices WHERE feuille_id IS NULL ORDER BY id"
+        )
+    return query_db(
+        """
+        SELECT slug, titre FROM devoirsfaits.exercices
+        WHERE feuille_id IS NULL AND niveau_id = %s ORDER BY id
+        """,
+        (eleve["niveau_id"],),
+    )
+
+
+def _get_feuille(slug: str):
+    return query_one(
+        """
+        SELECT f.id, f.slug, f.titre, f.type, f.niveau_id, n.nom AS niveau_nom
+        FROM devoirsfaits.feuilles f
+        JOIN devoirsfaits.niveaux n ON n.id = f.niveau_id
+        WHERE f.slug = %s
+        """,
+        (slug,),
+    )
+
 
 def _get_exercice(slug: str):
     if slug == LIBRE_SLUG:
@@ -191,14 +259,51 @@ async def exercice_libre_page(request: Request):
 
 @router.get("/", response_class=HTMLResponse)
 async def home_page(request: Request):
-    from fastapi.responses import RedirectResponse
-
-    if get_current_eleve(request):
-        return RedirectResponse("/e/libre", status_code=303)
+    """Page d'accueil : catalogue des feuilles d'exercices pour l'élève connecté."""
+    eleve = get_current_eleve(request)
+    if not eleve:
+        return templates.TemplateResponse(
+            request,
+            "login.html",
+            {"next": "/", "error": None},
+        )
     return templates.TemplateResponse(
         request,
-        "login.html",
-        {"next": "/e/libre", "error": None},
+        "feuilles.html",
+        {
+            "eleve": dict(eleve),
+            "feuilles": _get_feuilles_catalog(eleve),
+            "exercices_seuls": _get_exercices_sans_feuille(eleve),
+        },
+    )
+
+
+@router.get("/f/{slug}", response_class=HTMLResponse)
+async def feuille_page(request: Request, slug: str):
+    eleve = get_current_eleve(request)
+    if not eleve:
+        return templates.TemplateResponse(
+            request,
+            "login.html",
+            {"next": f"/f/{slug}", "error": None},
+        )
+    feuille = _get_feuille(slug)
+    if not feuille:
+        raise HTTPException(status_code=404, detail="Feuille inconnue")
+    if not eleve.get("est_prof") and feuille["niveau_id"] != eleve["niveau_id"]:
+        raise HTTPException(status_code=403, detail="Feuille d'un autre niveau")
+    feuille["type_label"] = FEUILLE_TYPE_LABELS.get(feuille["type"], feuille["type"])
+    feuille["exercices"] = query_db(
+        """
+        SELECT slug, titre FROM devoirsfaits.exercices
+        WHERE feuille_id = %s ORDER BY id
+        """,
+        (feuille["id"],),
+    )
+    return templates.TemplateResponse(
+        request,
+        "feuille.html",
+        {"eleve": dict(eleve), "feuille": feuille},
     )
 
 

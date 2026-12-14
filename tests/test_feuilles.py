@@ -1,0 +1,139 @@
+"""Tests du catalogue de feuilles : extraction \\askmefeuille et routes / + /f/{slug}
+(sans base de données : accès DB bouchonnés)."""
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.routes import chat as chat_routes
+from cli.latex_extract import extract_feuille
+
+ELEVE = {
+    "id": 1, "login": "lea.d", "prenom": "Léa", "nom": "Dupont",
+    "classe_nom": "3A", "classe_id": 1, "niveau_id": 1, "niveau_nom": "3e",
+    "annee_scolaire": "2025-2026", "programme": "programme 3e", "est_prof": False,
+}
+PROF = {**ELEVE, "id": 9, "login": "prof", "est_prof": True}
+
+FEUILLE = {
+    "id": 5, "slug": "feuille-pgcd", "titre": "Feuille PGCD", "type": "feuille",
+    "niveau_id": 1, "niveau_nom": "3e",
+}
+
+
+# --- extraction LaTeX -------------------------------------------------------
+
+def test_extract_feuille_sans_marqueur():
+    assert extract_feuille("\\begin{askme}{ex-1}{Exercice 1}{3e}...\\end{askme}") is None
+
+
+def test_extract_feuille_type_par_defaut():
+    f = extract_feuille("\\askmefeuille{feuille-pgcd}{Feuille PGCD}\n\\begin{exo}[ex-1]")
+    assert f == {"slug": "feuille-pgcd", "titre": "Feuille PGCD", "type": "feuille"}
+
+
+def test_extract_feuille_type_dm():
+    f = extract_feuille("\\askmefeuille[dm]{dm-3}{DM n°3}")
+    assert f["type"] == "dm" and f["slug"] == "dm-3" and f["titre"] == "DM n°3"
+
+
+def test_extract_feuille_type_inconnu_devient_autre():
+    f = extract_feuille("\\askmefeuille[oral]{oral-1}{Oral}")
+    assert f["type"] == "autre"
+
+
+def test_extract_feuille_slug_vide_ignore():
+    assert extract_feuille("\\askmefeuille{}{Sans slug}") is None
+
+
+# --- route / (catalogue) -----------------------------------------------------
+
+def _patch_catalog(monkeypatch, eleve, feuilles, seuls):
+    monkeypatch.setattr(chat_routes, "get_current_eleve", lambda request: eleve)
+    monkeypatch.setattr(chat_routes, "_get_feuilles_catalog", lambda e: feuilles)
+    monkeypatch.setattr(chat_routes, "_get_exercices_sans_feuille", lambda e: seuls)
+
+
+def test_home_anonyme_affiche_login(monkeypatch):
+    monkeypatch.setattr(chat_routes, "get_current_eleve", lambda request: None)
+    client = TestClient(app)
+    r = client.get("/")
+    assert r.status_code == 200
+    assert "Se connecter" in r.text
+    assert 'value="/"' in r.text
+
+
+def test_home_eleve_voit_ses_feuilles(monkeypatch):
+    feuilles = [dict(FEUILLE, type_label="Feuille",
+                     exercices=[{"slug": "ex-pgcd-01", "titre": "Exercice 1"}])]
+    seuls = [{"slug": "ex-libre-1", "titre": "Exercice isolé"}]
+    _patch_catalog(monkeypatch, ELEVE, feuilles, seuls)
+    client = TestClient(app)
+    r = client.get("/")
+    assert r.status_code == 200
+    assert "Bonjour Léa" in r.text
+    assert "Feuille PGCD" in r.text
+    assert "/f/feuille-pgcd" in r.text
+    assert "Exercice isolé" in r.text
+    assert "/e/libre" in r.text
+
+
+def test_home_sans_aucune_feuille(monkeypatch):
+    _patch_catalog(monkeypatch, ELEVE, [], [])
+    client = TestClient(app)
+    r = client.get("/")
+    assert r.status_code == 200
+    assert "Aucune feuille" in r.text
+
+
+# --- route /f/{slug} (détail d'une feuille) ---------------------------------
+
+def _patch_feuille(monkeypatch, eleve, feuille, exos):
+    monkeypatch.setattr(chat_routes, "get_current_eleve", lambda request: eleve)
+    monkeypatch.setattr(chat_routes, "_get_feuille", lambda slug: feuille if feuille and slug == feuille["slug"] else None)
+    monkeypatch.setattr(
+        chat_routes, "query_db", lambda sql, params=(): exos
+    )
+
+
+def test_feuille_page_ok(monkeypatch):
+    exos = [{"slug": "ex-pgcd-01", "titre": "Exercice 1"}]
+    _patch_feuille(monkeypatch, ELEVE, dict(FEUILLE), exos)
+    client = TestClient(app)
+    r = client.get("/f/feuille-pgcd")
+    assert r.status_code == 200
+    assert "Feuille PGCD" in r.text
+    assert "/e/ex-pgcd-01" in r.text
+    assert 'href="/"' in r.text
+
+
+def test_feuille_inconnue_404(monkeypatch):
+    _patch_feuille(monkeypatch, ELEVE, None, [])
+    client = TestClient(app)
+    r = client.get("/f/inconnue")
+    assert r.status_code == 404
+
+
+def test_feuille_autre_niveau_interdite_403(monkeypatch):
+    autre = dict(FEUILLE, niveau_id=2)
+    _patch_feuille(monkeypatch, ELEVE, autre, [])
+    client = TestClient(app)
+    r = client.get("/f/feuille-pgcd")
+    assert r.status_code == 403
+
+
+def test_feuille_autre_niveau_autorisee_au_prof(monkeypatch):
+    autre = dict(FEUILLE, niveau_id=2)
+    _patch_feuille(monkeypatch, PROF, autre, [])
+    client = TestClient(app)
+    r = client.get("/f/feuille-pgcd")
+    assert r.status_code == 200
+
+
+def test_feuille_anonyme_affiche_login(monkeypatch):
+    monkeypatch.setattr(chat_routes, "get_current_eleve", lambda request: None)
+    client = TestClient(app)
+    r = client.get("/f/feuille-pgcd")
+    assert r.status_code == 200
+    assert "Se connecter" in r.text
+    assert 'value="/f/feuille-pgcd"' in r.text

@@ -38,9 +38,19 @@ CREATE TABLE IF NOT EXISTS devoirsfaits.eleves (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS devoirsfaits.feuilles (
+    id SERIAL PRIMARY KEY,
+    niveau_id INTEGER NOT NULL REFERENCES devoirsfaits.niveaux(id),
+    slug TEXT NOT NULL UNIQUE,
+    titre TEXT NOT NULL,
+    type TEXT NOT NULL DEFAULT 'feuille' CHECK (type IN ('feuille', 'dm', 'interro', 'autre')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS devoirsfaits.exercices (
     id SERIAL PRIMARY KEY,
     niveau_id INTEGER NOT NULL REFERENCES devoirsfaits.niveaux(id),
+    feuille_id INTEGER REFERENCES devoirsfaits.feuilles(id) ON DELETE SET NULL,
     slug TEXT NOT NULL UNIQUE,
     titre TEXT NOT NULL,
     enonce TEXT NOT NULL,
@@ -85,6 +95,15 @@ CREATE INDEX IF NOT EXISTS idx_messages_conversation ON devoirsfaits.messages (c
 """
 
 _MIGRATIONS = (
+    "CREATE TABLE IF NOT EXISTS devoirsfaits.feuilles ("
+    "id SERIAL PRIMARY KEY, "
+    "niveau_id INTEGER NOT NULL REFERENCES devoirsfaits.niveaux(id), "
+    "slug TEXT NOT NULL UNIQUE, "
+    "titre TEXT NOT NULL, "
+    "type TEXT NOT NULL DEFAULT 'feuille' CHECK (type IN ('feuille', 'dm', 'interro', 'autre')), "
+    "created_at TIMESTAMPTZ NOT NULL DEFAULT now()"
+    ")",
+    "ALTER TABLE devoirsfaits.exercices ADD COLUMN IF NOT EXISTS feuille_id INTEGER REFERENCES devoirsfaits.feuilles(id) ON DELETE SET NULL",
     "ALTER TABLE devoirsfaits.exercices ADD COLUMN IF NOT EXISTS chapitre_id INTEGER REFERENCES devoirsfaits.programme_chapitres(id)",
     "ALTER TABLE devoirsfaits.programme_chapitres ADD COLUMN IF NOT EXISTS transversal BOOLEAN NOT NULL DEFAULT FALSE",
     "ALTER TABLE devoirsfaits.conversations ALTER COLUMN exercice_id DROP NOT NULL",
