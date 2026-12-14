@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.routes import chat as chat_routes
+from app.sync import feuille_depuis_nom_fichier, resolve_feuille
 from cli.latex_extract import extract_feuille
 
 ELEVE = {
@@ -44,6 +45,44 @@ def test_extract_feuille_type_inconnu_devient_autre():
 
 def test_extract_feuille_slug_vide_ignore():
     assert extract_feuille("\\askmefeuille{}{Sans slug}") is None
+
+
+# --- groupement par nom de fichier (repli sans marqueur) --------------------
+
+def test_feuille_depuis_nom_fichier_dm():
+    f = feuille_depuis_nom_fichier("DM 3 - Suites arithmétiques.tex")
+    assert f == {"slug": "dm-3-suites-arithmetiques", "titre": "DM 3 - Suites arithmétiques", "type": "dm"}
+
+
+def test_feuille_depuis_nom_fichier_interro():
+    f = feuille_depuis_nom_fichier("Interro 2.tex")
+    assert f["type"] == "interro" and f["slug"] == "interro-2"
+
+
+def test_feuille_depuis_nom_fichier_feuille_par_defaut():
+    f = feuille_depuis_nom_fichier("Feuille 12.tex")
+    assert f["type"] == "feuille" and f["slug"] == "feuille-12"
+
+
+def test_feuille_depuis_nom_fichier_dm_exige_un_mot_entier():
+    # « admet » contient « dm » mais ne doit pas être pris pour un DM
+    assert feuille_depuis_nom_fichier("admet.tex")["type"] == "feuille"
+
+
+def test_resolve_feuille_marqueur_explicite_prioritaire():
+    content = "\\askmefeuille[dm]{dm-3}{DM n°3}\n\\begin{exo}[ex-1]"
+    f = resolve_feuille("feuille-12.tex", content, nb_exos=1)
+    assert f["slug"] == "dm-3" and f["type"] == "dm"
+
+
+def test_resolve_feuille_repli_nom_fichier_si_exos():
+    f = resolve_feuille("DM 3.tex", "\\begin{exo}[ex-1]", nb_exos=1)
+    assert f["slug"] == "dm-3" and f["type"] == "dm"
+
+
+def test_resolve_feuille_aucune_feuille_si_pas_d_exo():
+    # un simple fichier corrigé ne doit pas créer de feuille vide
+    assert resolve_feuille("corrige.tex", "\\begin{askmecorrection}{ex-1}...", nb_exos=0) is None
 
 
 # --- route / (catalogue) -----------------------------------------------------
