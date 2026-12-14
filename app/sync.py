@@ -7,7 +7,9 @@ Logique partagée entre :
 """
 from __future__ import annotations
 
+import re
 import sys
+import unicodedata
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parent.parent
@@ -32,6 +34,38 @@ def _resolve_niveau_id(nom: str | None) -> int | None:
     return (query_one("SELECT id FROM devoirsfaits.niveaux WHERE nom = %s", (nom,)) or {}).get("id")
 
 
+def feuille_depuis_nom_fichier(nom: str) -> dict | None:
+    """Feuille de repli déduite du nom de fichier .tex, ex. « DM 3 - suites.tex »
+    -> slug « dm-3-suites », type « dm », titre « DM 3 - suites »."""
+    base = Path(nom).stem.strip()
+    if not base:
+        return None
+    slug = unicodedata.normalize("NFKD", base).encode("ascii", "ignore").decode().lower()
+    slug = re.sub(r"[^a-z0-9]+", "-", slug).strip("-")
+    if not slug:
+        return None
+    low = base.lower()
+    if re.search(r"\b(dm|devoir)\b", low):
+        type_ = "dm"
+    elif re.search(r"\binterro\w*\b", low):
+        type_ = "interro"
+    else:
+        type_ = "feuille"
+    return {"slug": slug, "titre": base, "type": type_}
+
+
+def resolve_feuille(nom: str, content: str, nb_exos: int) -> dict | None:
+    """Feuille d'un fichier .tex : marqueur \\askmefeuille explicite prioritaire ;
+    sinon déduite du nom de fichier, uniquement si le fichier contient au moins un
+    exercice (évite de créer une feuille vide pour un simple fichier corrigé)."""
+    feuille = extract_feuille(content)
+    if feuille:
+        return feuille
+    if nb_exos > 0:
+        return feuille_depuis_nom_fichier(nom)
+    return None
+
+
 def sync_tex_files(
     fichiers: list[tuple[str, str]],
     niveau: str | None = None,
@@ -41,11 +75,11 @@ def sync_tex_files(
     exercices: dict[str, dict] = {}
     corrections: dict[str, str] = {}
     feuilles_meta: dict[str, dict] = {}
-    for _nom, content in fichiers:
-        feuille = extract_feuille(content)
+    for nom, content in fichiers:
         exos = extract_askme(content)
         exos += extract_exo_opt(content, env_names=exo_envs)
         cors = extract_askmecorrection(content)
+        feuille = resolve_feuille(nom, content, len(exos))
         for exo in exos:
             if exo["slug"] in exercices:
                 continue

@@ -74,6 +74,7 @@ python cli/manage.py sync feuille.tex corrige.tex     # exercices depuis LaTeX
 python cli/manage.py add-feuille 2nd dm-3 --titre "DM n°3" --type dm   # une feuille
 python cli/manage.py list-feuilles [--niveau 2nd]
 python cli/manage.py set-feuille-exercice ex-pgcd-01 dm-3   # rattache (feuille omise = détacher)
+python cli/manage.py set-feuille-exercices dm-3 'dm3-*' 'ex-pgcd-*'   # rattachement en lot (motifs fnmatch)
 # Base non joignable depuis votre poste (architecture conteneurisée, base en
 # private network) ? La synchro passe par le serveur déployé (compte prof) :
 python cli/manage.py sync-remote https://assistant.votredomaine.fr feuille.tex corrige.tex --login <compte-prof>
@@ -161,9 +162,13 @@ Une feuille se déclare dans le `.tex` (marqueur inerte dans le PDF, lu au sync)
 \askmefeuille[dm]{dm-3}{DM n°3 — équations}   % type : feuille (défaut) | dm | interro | autre
 ```
 
-Tous les exercices du fichier sont alors rattachés à cette feuille. Sans marqueur, les
-exercices restent « seuls » (section dédiée du catalogue). On peut aussi créer/rattacher
-des feuilles depuis la CLI (`add-feuille`, `set-feuille-exercice`, voir plus haut).
+Tous les exercices du fichier sont alors rattachés à cette feuille. **Sans marqueur**, le
+sync déduit une feuille du nom de fichier (`DM 3 - suites.tex` → feuille « DM 3 - suites »,
+type `dm` ; `Interro 2.tex` → type `interro` ; sinon `feuille`), dès lors que le fichier
+contient au moins un exercice — un simple fichier corrigé ne crée pas de feuille vide.
+Les exercices déjà en base peuvent être regroupés a posteriori avec `set-feuille-exercices`
+(motifs fnmatch sur le slug). Sans feuille du tout, les exercices restent « seuls »
+(section dédiée du catalogue).
 
 ## Mode exercice libre
 

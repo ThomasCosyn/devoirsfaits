@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime
+import fnmatch
 import getpass
 import json
 import re
@@ -199,6 +200,31 @@ def cmd_set_feuille_exercice(args):
         print(f"Exercice {args.slug} rattach\u00e9 \u00e0 la feuille {args.feuille}.")
     else:
         print(f"Exercice {args.slug} d\u00e9tach\u00e9 de toute feuille.")
+
+
+def cmd_set_feuille_exercices(args):
+    """Rattache en lot à une feuille les exercices dont le slug matche un motif fnmatch."""
+    init_db()
+    feuille = query_one(
+        "SELECT id, slug, titre FROM devoirsfaits.feuilles WHERE slug = %s", (args.feuille,)
+    )
+    if not feuille:
+        sys.exit(f"Feuille {args.feuille} inconnue (créez-la avec add-feuille ou \\askmefeuille).")
+    rows = query_db("SELECT id, slug FROM devoirsfaits.exercices ORDER BY slug")
+    ids = [
+        r["id"] for r in rows
+        if any(fnmatch.fnmatchcase(r["slug"], p) for p in args.patterns)
+    ]
+    if not ids:
+        print("Aucun exercice ne correspond aux motifs donnés.")
+        return
+    with get_db() as db:
+        for exo_id in ids:
+            db.execute(
+                "UPDATE devoirsfaits.exercices SET feuille_id = %s WHERE id = %s",
+                (feuille["id"], exo_id),
+            )
+    print(f"{len(ids)} exercice(s) rattaché(s) à « {feuille['titre']} » ({feuille['slug']}).")
 
 
 def cmd_import_chapitres(args):
@@ -457,6 +483,8 @@ def cmd_sync(args):
         sys.exit(result["error"])
     for slug in result["ignored"]:
         print(f"\u26a0 {slug} — ignoré")
+    for f in result.get("feuilles", []):
+        print(f"📄 feuille « {f['titre']} » ({f['slug']}, type {f['type']})")
     print(f"Sync terminé : {result['created']} créé(s), {result['updated']} mis à jour.")
 
 
@@ -497,6 +525,8 @@ def cmd_sync_remote(args):
     res = r.json()
     for slug in res.get("ignored", []):
         print(f"\u26a0 {slug} — ignoré")
+    for f in res.get("feuilles", []):
+        print(f"📄 feuille « {f['titre']} » ({f['slug']}, type {f['type']})")
     print(f"Sync terminé : {res.get('created', 0)} créé(s), {res.get('updated', 0)} mis à jour.")
 
 
@@ -793,6 +823,11 @@ def main():
     p.add_argument("slug")
     p.add_argument("feuille", nargs="?")
     p.set_defaults(fn=cmd_set_feuille_exercice)
+
+    p = sub.add_parser("set-feuille-exercices", help="Rattacher en lot des exercices à une feuille (motifs fnmatch sur le slug, ex: 'dm3-*')")
+    p.add_argument("feuille")
+    p.add_argument("patterns", nargs="+")
+    p.set_defaults(fn=cmd_set_feuille_exercices)
 
     p = sub.add_parser("add-class", help="Créer une classe rattachée à un niveau")
     p.add_argument("classe")
