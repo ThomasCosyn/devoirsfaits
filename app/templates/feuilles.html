@@ -32,8 +32,10 @@
     <p class="sub">Choisis une feuille, puis un exercice : l'assistant t'aidera pas à pas.</p>
 
     {% if feuilles %}
-    <section class="flist" id="flist" aria-label="Mes feuilles">
-      {% for f in feuilles %}
+    {% for s in sections %}
+    {% if (eleve.est_prof or eleve.est_admin) and sections|length > 1 %}<h2 class="sect">{{ s.niveau }}</h2>{% endif %}
+    <section class="flist sortable" aria-label="Feuilles {{ s.niveau }}">
+      {% for f in s.feuilles %}
       <a class="fcard" href="/f/{{ f.slug }}" data-slug="{{ f.slug }}"{% if eleve.est_admin %} draggable="true" title="Glisser pour réordonner"{% endif %}>
         <span class="badge t-{{ f.type }}">{{ f.type_label }}{% if eleve.est_prof and f.niveau_nom %} · {{ f.niveau_nom }}{% endif %}</span>
         <span class="ftitre">{{ f.titre }}</span>
@@ -41,6 +43,7 @@
       </a>
       {% endfor %}
     </section>
+    {% endfor %}
     {% endif %}
 
     {% if exercices_seuls %}
@@ -71,44 +74,45 @@
 <script>
 (() => {
 'use strict';
-const list = document.getElementById('flist');
-if (!list) return;
+const lists = [...document.querySelectorAll('.flist.sortable')];
+if (!lists.length) return;
 let dragEl = null;
-list.addEventListener('dragstart', e => {
-  const card = e.target.closest('.fcard');
-  if (!card) return;
-  dragEl = card;
-  card.classList.add('dragging');
-  e.dataTransfer.effectAllowed = 'move';
-  e.dataTransfer.setData('text/plain', card.dataset.slug);
-});
-list.addEventListener('dragend', () => {
-  if (dragEl) dragEl.classList.remove('dragging');
-  dragEl = null;
-});
-list.addEventListener('dragover', e => {
-  e.preventDefault();
-  const over = e.target.closest('.fcard');
-  if (!over || over === dragEl) return;
-  const rect = over.getBoundingClientRect();
-  const before = (e.clientY - rect.top) < rect.height / 2;
-  list.insertBefore(dragEl, before ? over : over.nextSibling);
-});
-list.addEventListener('drop', async e => {
-  e.preventDefault();
-  const slugs = [...list.querySelectorAll('.fcard')].map(c => c.dataset.slug);
-  try {
-    const r = await fetch('/api/feuilles/ordre', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ slugs })
-    });
-    if (!r.ok) throw new Error(String(r.status));
-    list.classList.add('saved');
-    setTimeout(() => list.classList.remove('saved'), 900);
-  } catch {
-    location.reload();
-  }
+lists.forEach(list => {
+  list.addEventListener('dragstart', e => {
+    const card = e.target.closest('.fcard');
+    if (!card) return;
+    dragEl = card;
+    card.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', card.dataset.slug);
+  });
+  list.addEventListener('dragend', () => {
+    if (dragEl) dragEl.classList.remove('dragging');
+    dragEl = null;
+  });
+  list.addEventListener('dragover', e => {
+    e.preventDefault();
+    const over = e.target.closest('.fcard');
+    if (!over || over === dragEl || !dragEl) return;
+    const rect = over.getBoundingClientRect();
+    const before = (e.clientY - rect.top) < rect.height / 2;
+    list.insertBefore(dragEl, before ? over : over.nextSibling);
+  });
+  list.addEventListener('drop', async e => {
+    e.preventDefault();
+    const slugs = lists.flatMap(l => [...l.querySelectorAll('.fcard')].map(c => c.dataset.slug));
+    try {
+      const r = await fetch('/api/feuilles/ordre', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slugs })
+      });
+      if (!r.ok) throw new Error(String(r.status));
+      lists.forEach(l => { l.classList.add('saved'); setTimeout(() => l.classList.remove('saved'), 900); });
+    } catch {
+      location.reload();
+    }
+  });
 });
 })();
 </script>

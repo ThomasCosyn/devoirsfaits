@@ -190,9 +190,31 @@ def test_catalog_trie_par_ordre_puis_date(monkeypatch):
     monkeypatch.setattr(chat_routes, "query_db", fake_query_db)
     chat_routes._get_feuilles_catalog(PROF)
     chat_routes._get_feuilles_catalog(ELEVE)
-    for sql in captured["sql"]:
-        if "FROM devoirsfaits.feuilles" in sql:
-            assert "ORDER BY f.ordre ASC, f.created_at DESC, f.id DESC" in sql
+    sql_prof, sql_eleve = captured["sql"]
+    assert "ORDER BY n.nom, f.ordre ASC, f.created_at DESC, f.id DESC" in sql_prof
+    assert "ORDER BY f.ordre ASC, f.created_at DESC, f.id DESC" in sql_eleve
+
+
+def test_catalog_admin_voit_tous_les_niveaux(monkeypatch):
+    captured = {}
+
+    def fake_query_db(sql, params=()):
+        captured.setdefault("sql", []).append(sql)
+        return []
+
+    monkeypatch.setattr(chat_routes, "query_db", fake_query_db)
+    chat_routes._get_feuilles_catalog(ADMIN)
+    assert "WHERE f.niveau_id" not in captured["sql"][0]
+
+
+def test_group_feuilles_par_niveau():
+    f3a = dict(FEUILLE, niveau_nom="3e")
+    f3b = dict(FEUILLE, id=6, slug="dm-3", niveau_nom="3e")
+    f4 = dict(FEUILLE, id=7, slug="dm-4", niveau_nom="4e")
+    sections = chat_routes._group_feuilles_par_niveau([f3a, f3b, f4])
+    assert [s["niveau"] for s in sections] == ["3e", "4e"]
+    assert [f["slug"] for f in sections[0]["feuilles"]] == ["feuille-pgcd", "dm-3"]
+    assert chat_routes._group_feuilles_par_niveau([]) == []
 
 
 def test_set_feuille_ordre(monkeypatch, capsys):
@@ -314,3 +336,27 @@ def test_home_eleve_cartes_non_draggables(monkeypatch):
     r = client.get("/")
     assert r.status_code == 200
     assert 'draggable="true"' not in r.text
+
+
+def test_home_prof_feuilles_groupees_par_niveau(monkeypatch):
+    feuilles = [
+        dict(FEUILLE, type_label="Feuille", exercices=[], niveau_nom="3e"),
+        dict(FEUILLE, id=6, slug="dm-4", titre="DM 4", type="dm", type_label="DM",
+             exercices=[], niveau_nom="4e"),
+    ]
+    _patch_catalog(monkeypatch, PROF, feuilles, [])
+    client = TestClient(app)
+    r = client.get("/")
+    assert r.status_code == 200
+    assert '<h2 class="sect">3e</h2>' in r.text
+    assert '<h2 class="sect">4e</h2>' in r.text
+    assert "Feuille PGCD" in r.text and "DM 4" in r.text
+
+
+def test_home_eleve_une_seule_section_sans_titre(monkeypatch):
+    feuilles = [dict(FEUILLE, type_label="Feuille", exercices=[], niveau_nom="3e")]
+    _patch_catalog(monkeypatch, ELEVE, feuilles, [])
+    client = TestClient(app)
+    r = client.get("/")
+    assert r.status_code == 200
+    assert '<h2 class="sect">' not in r.text

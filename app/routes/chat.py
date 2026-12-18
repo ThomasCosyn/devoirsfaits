@@ -47,15 +47,15 @@ FEUILLE_TYPE_LABELS = {
 
 
 def _get_feuilles_catalog(eleve) -> list[dict]:
-    """Feuilles visibles par l'élève (son niveau, toutes pour un prof),
+    """Feuilles visibles par l'élève (son niveau, toutes pour un prof/admin),
     chacune avec ses exercices."""
-    if eleve.get("est_prof"):
+    if eleve.get("est_prof") or eleve.get("est_admin"):
         feuilles = query_db(
             """
             SELECT f.id, f.slug, f.titre, f.type, n.nom AS niveau_nom
             FROM devoirsfaits.feuilles f
             JOIN devoirsfaits.niveaux n ON n.id = f.niveau_id
-            ORDER BY f.ordre ASC, f.created_at DESC, f.id DESC
+            ORDER BY n.nom, f.ordre ASC, f.created_at DESC, f.id DESC
             """
         )
     else:
@@ -257,6 +257,17 @@ async def exercice_libre_page(request: Request):
     )
 
 
+def _group_feuilles_par_niveau(feuilles: list[dict]) -> list[dict]:
+    """Regroupe les feuilles par niveau (liste de {'niveau', 'feuilles'}),
+    dans l'ordre d'apparition (le SQL trie déjà par niveau pour prof/admin)."""
+    sections: list[dict] = []
+    for f in feuilles:
+        if not sections or sections[-1]["niveau"] != f.get("niveau_nom"):
+            sections.append({"niveau": f.get("niveau_nom"), "feuilles": []})
+        sections[-1]["feuilles"].append(f)
+    return sections
+
+
 @router.get("/", response_class=HTMLResponse)
 async def home_page(request: Request):
     """Page d'accueil : catalogue des feuilles d'exercices pour l'élève connecté."""
@@ -267,12 +278,14 @@ async def home_page(request: Request):
             "login.html",
             {"next": "/", "error": None},
         )
+    feuilles = _get_feuilles_catalog(eleve)
     return templates.TemplateResponse(
         request,
         "feuilles.html",
         {
             "eleve": dict(eleve),
-            "feuilles": _get_feuilles_catalog(eleve),
+            "feuilles": feuilles,
+            "sections": _group_feuilles_par_niveau(feuilles),
             "exercices_seuls": _get_exercices_sans_feuille(eleve),
         },
     )
@@ -325,7 +338,11 @@ async def feuille_page(request: Request, slug: str):
     feuille = _get_feuille(slug)
     if not feuille:
         raise HTTPException(status_code=404, detail="Feuille inconnue")
-    if not eleve.get("est_prof") and feuille["niveau_id"] != eleve["niveau_id"]:
+    if (
+        not eleve.get("est_prof")
+        and not eleve.get("est_admin")
+        and feuille["niveau_id"] != eleve["niveau_id"]
+    ):
         raise HTTPException(status_code=403, detail="Feuille d'un autre niveau")
     feuille["type_label"] = FEUILLE_TYPE_LABELS.get(feuille["type"], feuille["type"])
     feuille["exercices"] = query_db(
