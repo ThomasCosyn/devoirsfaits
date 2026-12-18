@@ -96,5 +96,8 @@ textarea::placeholder{color:var(--muted)}
 .backlink{font-size:14px;font-weight:600;color:var(--muted);text-decoration:none;margin-top:4px}
 .backlink:hover{color:var(--accent-2)}
 .empty{color:var(--muted);font-size:16px;text-align:center;padding:24px 0}
+.fcard[draggable="true"]{cursor:grab}
+.fcard.dragging{opacity:.45}
+.flist.saved .fcard{border-color:var(--accent-2)}
 
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

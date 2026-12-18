@@ -278,6 +278,41 @@ async def home_page(request: Request):
     )
 
 
+@router.post("/api/feuilles/ordre")
+async def reorder_feuilles(request: Request):
+    """Réordonne les feuilles — réservé aux comptes admin.
+
+    Body JSON : {"slugs": ["slug-a", "slug-b", ...]} ; la position dans la liste
+    devient la valeur du champ `ordre`.
+    """
+    eleve = get_current_eleve(request)
+    if not eleve:
+        raise HTTPException(status_code=401, detail="Non authentifié")
+    if not eleve.get("est_admin"):
+        raise HTTPException(status_code=403, detail="Réservé aux comptes admin")
+    try:
+        data = await request.json()
+    except Exception:
+        raise HTTPException(status_code=422, detail="JSON invalide")
+    slugs = data.get("slugs") if isinstance(data, dict) else None
+    if not isinstance(slugs, list) or not all(isinstance(s, str) and s for s in slugs):
+        raise HTTPException(status_code=422, detail="Champ 'slugs' (liste de slugs) requis")
+    if len(set(slugs)) != len(slugs):
+        raise HTTPException(status_code=422, detail="Slugs en double dans la liste")
+    rows = query_db("SELECT id, slug FROM devoirsfaits.feuilles")
+    by_slug = {r["slug"]: r["id"] for r in rows}
+    inconnus = [s for s in slugs if s not in by_slug]
+    if inconnus:
+        raise HTTPException(status_code=400, detail=f"Slugs inconnus : {', '.join(inconnus)}")
+    with get_db() as db:
+        for position, slug in enumerate(slugs):
+            db.execute(
+                "UPDATE devoirsfaits.feuilles SET ordre = %s WHERE id = %s",
+                (position, by_slug[slug]),
+            )
+    return JSONResponse({"ok": True, "count": len(slugs)})
+
+
 @router.get("/f/{slug}", response_class=HTMLResponse)
 async def feuille_page(request: Request, slug: str):
     eleve = get_current_eleve(request)

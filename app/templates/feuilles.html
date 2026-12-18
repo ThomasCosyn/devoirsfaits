@@ -32,9 +32,9 @@
     <p class="sub">Choisis une feuille, puis un exercice : l'assistant t'aidera pas à pas.</p>
 
     {% if feuilles %}
-    <section class="flist" aria-label="Mes feuilles">
+    <section class="flist" id="flist" aria-label="Mes feuilles">
       {% for f in feuilles %}
-      <a class="fcard" href="/f/{{ f.slug }}">
+      <a class="fcard" href="/f/{{ f.slug }}" data-slug="{{ f.slug }}"{% if eleve.est_admin %} draggable="true" title="Glisser pour réordonner"{% endif %}>
         <span class="badge t-{{ f.type }}">{{ f.type_label }}{% if eleve.est_prof and f.niveau_nom %} · {{ f.niveau_nom }}{% endif %}</span>
         <span class="ftitre">{{ f.titre }}</span>
         <span class="fmeta">{{ f.exercices|length }} exercice{{ 's' if f.exercices|length > 1 }}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>
@@ -67,5 +67,51 @@
   </main>
 </div>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');</script>
+{% if eleve.est_admin %}
+<script>
+(() => {
+'use strict';
+const list = document.getElementById('flist');
+if (!list) return;
+let dragEl = null;
+list.addEventListener('dragstart', e => {
+  const card = e.target.closest('.fcard');
+  if (!card) return;
+  dragEl = card;
+  card.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', card.dataset.slug);
+});
+list.addEventListener('dragend', () => {
+  if (dragEl) dragEl.classList.remove('dragging');
+  dragEl = null;
+});
+list.addEventListener('dragover', e => {
+  e.preventDefault();
+  const over = e.target.closest('.fcard');
+  if (!over || over === dragEl) return;
+  const rect = over.getBoundingClientRect();
+  const before = (e.clientY - rect.top) < rect.height / 2;
+  list.insertBefore(dragEl, before ? over : over.nextSibling);
+});
+list.addEventListener('drop', async e => {
+  e.preventDefault();
+  const slugs = [...list.querySelectorAll('.fcard')].map(c => c.dataset.slug);
+  try {
+    const r = await fetch('/api/feuilles/ordre', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slugs })
+    });
+    if (!r.ok) throw new Error(String(r.status));
+    list.classList.add('saved');
+    setTimeout(() => list.classList.remove('saved'), 900);
+  } catch {
+    location.reload();
+  }
+});
+})();
+</script>
+{% endif %}
 </body>
 </html>

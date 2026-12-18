@@ -363,6 +363,23 @@ def _random_password(length: int = 6) -> str:
     return "".join(secrets.choice(alphabet) for _ in range(length))
 
 
+def cmd_set_admin(args):
+    """Donne le statut admin à un compte (--unset pour le retirer)."""
+    eleve = query_one(
+        "SELECT id, login, nom, prenom FROM devoirsfaits.eleves WHERE login = %s",
+        (args.login,),
+    )
+    if not eleve:
+        sys.exit(f"Login {args.login} inconnu.")
+    val = False if args.unset else True
+    with get_db() as db:
+        db.execute(
+            "UPDATE devoirsfaits.eleves SET est_admin = %s WHERE id = %s",
+            (val, eleve["id"]),
+        )
+    print(f"{eleve['prenom']} {eleve['nom']} ({eleve['login']}) — est_admin = {val}")
+
+
 def cmd_reset_password(args):
     eleve = query_one("SELECT id, login, nom, prenom FROM devoirsfaits.eleves WHERE login = %s", (args.login,))
     if not eleve:
@@ -883,6 +900,11 @@ def main():
     p.add_argument("--login", required=True)
     p.add_argument("--password", help="Sinon, demandé interactivement")
     p.set_defaults(fn=cmd_add_prof)
+
+    p = sub.add_parser("set-admin", help="Donner le statut admin à un compte (--unset pour retirer)")
+    p.add_argument("login")
+    p.add_argument("--unset", action="store_true", help="Retirer le statut admin au lieu de le donner")
+    p.set_defaults(fn=cmd_set_admin)
 
     p = sub.add_parser("reset-password", help="Réinitialiser le mot de passe d'un élève (génère 6 caractères aléatoires)")
     p.add_argument("login")

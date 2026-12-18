@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS devoirsfaits.eleves (
     prenom TEXT NOT NULL,
     password_hash TEXT NOT NULL,
     actif BOOLEAN NOT NULL DEFAULT TRUE,
+    est_admin BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -145,6 +146,7 @@ _MIGRATIONS = (
     $$
     """,
     "ALTER TABLE devoirsfaits.eleves ADD COLUMN IF NOT EXISTS est_prof BOOLEAN NOT NULL DEFAULT FALSE",
+    "ALTER TABLE devoirsfaits.eleves ADD COLUMN IF NOT EXISTS est_admin BOOLEAN NOT NULL DEFAULT FALSE",
     "ALTER TABLE devoirsfaits.exercices ADD COLUMN IF NOT EXISTS reponse_finale TEXT",
     "ALTER TABLE devoirsfaits.exercices ADD COLUMN IF NOT EXISTS methode TEXT",
     "ALTER TABLE devoirsfaits.exercices ADD COLUMN IF NOT EXISTS etapes TEXT",
