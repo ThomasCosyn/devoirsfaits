@@ -55,7 +55,7 @@ def _get_feuilles_catalog(eleve) -> list[dict]:
             SELECT f.id, f.slug, f.titre, f.type, n.nom AS niveau_nom
             FROM devoirsfaits.feuilles f
             JOIN devoirsfaits.niveaux n ON n.id = f.niveau_id
-            ORDER BY f.created_at DESC, f.id DESC
+            ORDER BY f.ordre ASC, f.created_at DESC, f.id DESC
             """
         )
     else:
@@ -65,7 +65,7 @@ def _get_feuilles_catalog(eleve) -> list[dict]:
             FROM devoirsfaits.feuilles f
             JOIN devoirsfaits.niveaux n ON n.id = f.niveau_id
             WHERE f.niveau_id = %s
-            ORDER BY f.created_at DESC, f.id DESC
+            ORDER BY f.ordre ASC, f.created_at DESC, f.id DESC
             """,
             (eleve["niveau_id"],),
         )

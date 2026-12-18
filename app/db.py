@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS devoirsfaits.feuilles (
     slug TEXT NOT NULL UNIQUE,
     titre TEXT NOT NULL,
     type TEXT NOT NULL DEFAULT 'feuille' CHECK (type IN ('feuille', 'dm', 'interro', 'autre')),
+    ordre INTEGER NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -104,6 +105,7 @@ _MIGRATIONS = (
     "created_at TIMESTAMPTZ NOT NULL DEFAULT now()"
     ")",
     "ALTER TABLE devoirsfaits.exercices ADD COLUMN IF NOT EXISTS feuille_id INTEGER REFERENCES devoirsfaits.feuilles(id) ON DELETE SET NULL",
+    "ALTER TABLE devoirsfaits.feuilles ADD COLUMN IF NOT EXISTS ordre INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE devoirsfaits.exercices ADD COLUMN IF NOT EXISTS chapitre_id INTEGER REFERENCES devoirsfaits.programme_chapitres(id)",
     "ALTER TABLE devoirsfaits.programme_chapitres ADD COLUMN IF NOT EXISTS transversal BOOLEAN NOT NULL DEFAULT FALSE",
     "ALTER TABLE devoirsfaits.conversations ALTER COLUMN exercice_id DROP NOT NULL",

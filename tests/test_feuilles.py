@@ -176,3 +176,59 @@ def test_feuille_anonyme_affiche_login(monkeypatch):
     assert r.status_code == 200
     assert "Se connecter" in r.text
     assert 'value="/f/feuille-pgcd"' in r.text
+
+
+# --- ordre d'affichage des feuilles -----------------------------------------
+
+def test_catalog_trie_par_ordre_puis_date(monkeypatch):
+    captured = {}
+
+    def fake_query_db(sql, params=()):
+        captured.setdefault("sql", []).append(sql)
+        return []
+
+    monkeypatch.setattr(chat_routes, "query_db", fake_query_db)
+    chat_routes._get_feuilles_catalog(PROF)
+    chat_routes._get_feuilles_catalog(ELEVE)
+    for sql in captured["sql"]:
+        if "FROM devoirsfaits.feuilles" in sql:
+            assert "ORDER BY f.ordre ASC, f.created_at DESC, f.id DESC" in sql
+
+
+def test_set_feuille_ordre(monkeypatch, capsys):
+    import argparse
+    from contextlib import contextmanager
+
+    import cli.manage as manage
+
+    executed = []
+
+    @contextmanager
+    def fake_get_db():
+        class FakeConn:
+            def execute(self, sql, params=()):
+                executed.append((sql, params))
+
+        yield FakeConn()
+
+    monkeypatch.setattr(manage, "init_db", lambda: None)
+    monkeypatch.setattr(
+        manage, "query_one",
+        lambda sql, params=(): {"id": 5, "slug": "feuille-pgcd", "titre": "Feuille PGCD"},
+    )
+    monkeypatch.setattr(manage, "get_db", fake_get_db)
+    manage.cmd_set_feuille_ordre(argparse.Namespace(slug="feuille-pgcd", ordre=-1))
+    assert any("SET ordre = %s" in sql and params == (-1, 5) for sql, params in executed)
+    assert "ordre" in capsys.readouterr().out.lower()
+
+
+def test_set_feuille_ordre_slug_inconnu(monkeypatch):
+    import argparse
+
+    import cli.manage as manage
+    import pytest
+
+    monkeypatch.setattr(manage, "init_db", lambda: None)
+    monkeypatch.setattr(manage, "query_one", lambda sql, params=(): None)
+    with pytest.raises(SystemExit):
+        manage.cmd_set_feuille_ordre(argparse.Namespace(slug="inconnu", ordre=0))
