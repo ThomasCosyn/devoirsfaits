@@ -176,3 +176,141 @@ def test_feuille_anonyme_affiche_login(monkeypatch):
     assert r.status_code == 200
     assert "Se connecter" in r.text
     assert 'value="/f/feuille-pgcd"' in r.text
+
+
+# --- ordre d'affichage des feuilles -----------------------------------------
+
+def test_catalog_trie_par_ordre_puis_date(monkeypatch):
+    captured = {}
+
+    def fake_query_db(sql, params=()):
+        captured.setdefault("sql", []).append(sql)
+        return []
+
+    monkeypatch.setattr(chat_routes, "query_db", fake_query_db)
+    chat_routes._get_feuilles_catalog(PROF)
+    chat_routes._get_feuilles_catalog(ELEVE)
+    for sql in captured["sql"]:
+        if "FROM devoirsfaits.feuilles" in sql:
+            assert "ORDER BY f.ordre ASC, f.created_at DESC, f.id DESC" in sql
+
+
+def test_set_feuille_ordre(monkeypatch, capsys):
+    import argparse
+    from contextlib import contextmanager
+
+    import cli.manage as manage
+
+    executed = []
+
+    @contextmanager
+    def fake_get_db():
+        class FakeConn:
+            def execute(self, sql, params=()):
+                executed.append((sql, params))
+
+        yield FakeConn()
+
+    monkeypatch.setattr(manage, "init_db", lambda: None)
+    monkeypatch.setattr(
+        manage, "query_one",
+        lambda sql, params=(): {"id": 5, "slug": "feuille-pgcd", "titre": "Feuille PGCD"},
+    )
+    monkeypatch.setattr(manage, "get_db", fake_get_db)
+    manage.cmd_set_feuille_ordre(argparse.Namespace(slug="feuille-pgcd", ordre=-1))
+    assert any("SET ordre = %s" in sql and params == (-1, 5) for sql, params in executed)
+    assert "ordre" in capsys.readouterr().out.lower()
+
+
+def test_set_feuille_ordre_slug_inconnu(monkeypatch):
+    import argparse
+
+    import cli.manage as manage
+    import pytest
+
+    monkeypatch.setattr(manage, "init_db", lambda: None)
+    monkeypatch.setattr(manage, "query_one", lambda sql, params=(): None)
+    with pytest.raises(SystemExit):
+        manage.cmd_set_feuille_ordre(argparse.Namespace(slug="inconnu", ordre=0))
+
+
+# --- route POST /api/feuilles/ordre (réservée admin) -------------------------
+
+ADMIN = {**PROF, "est_admin": True}
+
+
+def _patch_api_ordre(monkeypatch, eleve, executed, feuilles_rows):
+    from contextlib import contextmanager
+
+    monkeypatch.setattr(chat_routes, "get_current_eleve", lambda request: eleve)
+    monkeypatch.setattr(chat_routes, "query_db", lambda sql, params=(): feuilles_rows)
+
+    @contextmanager
+    def fake_get_db():
+        class FakeConn:
+            def execute(self, sql, params=()):
+                executed.append((sql, params))
+
+        yield FakeConn()
+
+    monkeypatch.setattr(chat_routes, "get_db", fake_get_db)
+
+
+def test_api_ordre_anonyme_401(monkeypatch):
+    _patch_api_ordre(monkeypatch, None, [], [])
+    client = TestClient(app)
+    r = client.post("/api/feuilles/ordre", json={"slugs": ["a"]})
+    assert r.status_code == 401
+
+
+def test_api_ordre_non_admin_403(monkeypatch):
+    for compte in (ELEVE, PROF):
+        _patch_api_ordre(monkeypatch, compte, [], [])
+        client = TestClient(app)
+        r = client.post("/api/feuilles/ordre", json={"slugs": ["a"]})
+        assert r.status_code == 403
+
+
+def test_api_ordre_admin_applique_les_positions(monkeypatch):
+    executed = []
+    feuilles_rows = [{"id": 5, "slug": "a"}, {"id": 6, "slug": "b"}]
+    _patch_api_ordre(monkeypatch, ADMIN, executed, feuilles_rows)
+    client = TestClient(app)
+    r = client.post("/api/feuilles/ordre", json={"slugs": ["b", "a"]})
+    assert r.status_code == 200
+    assert r.json() == {"ok": True, "count": 2}
+    updates = [(params) for sql, params in executed if "SET ordre = %s" in sql]
+    assert (0, 6) in updates and (1, 5) in updates
+
+
+def test_api_ordre_slug_inconnu_400(monkeypatch):
+    _patch_api_ordre(monkeypatch, ADMIN, [], [{"id": 5, "slug": "a"}])
+    client = TestClient(app)
+    r = client.post("/api/feuilles/ordre", json={"slugs": ["a", "inconnu"]})
+    assert r.status_code == 400
+
+
+def test_api_ordre_payload_invalide_422(monkeypatch):
+    _patch_api_ordre(monkeypatch, ADMIN, [], [])
+    client = TestClient(app)
+    assert client.post("/api/feuilles/ordre", json={"slugs": "a"}).status_code == 422
+    assert client.post("/api/feuilles/ordre", json={"slugs": ["a", "a"]}).status_code == 422
+
+
+def test_home_admin_cartes_draggables(monkeypatch):
+    feuilles = [dict(FEUILLE, type_label="Feuille", exercices=[])]
+    _patch_catalog(monkeypatch, ADMIN, feuilles, [])
+    client = TestClient(app)
+    r = client.get("/")
+    assert r.status_code == 200
+    assert 'draggable="true"' in r.text
+    assert "/api/feuilles/ordre" in r.text
+
+
+def test_home_eleve_cartes_non_draggables(monkeypatch):
+    feuilles = [dict(FEUILLE, type_label="Feuille", exercices=[])]
+    _patch_catalog(monkeypatch, ELEVE, feuilles, [])
+    client = TestClient(app)
+    r = client.get("/")
+    assert r.status_code == 200
+    assert 'draggable="true"' not in r.text

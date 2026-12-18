@@ -136,45 +136,60 @@ def cmd_add_feuille(args):
     with get_db() as db:
         db.execute(
             """
-            INSERT INTO devoirsfaits.feuilles (niveau_id, slug, titre, type)
-            VALUES (%s, %s, %s, %s)
+            INSERT INTO devoirsfaits.feuilles (niveau_id, slug, titre, type, ordre)
+            VALUES (%s, %s, %s, %s, %s)
             ON CONFLICT (slug) DO UPDATE
-            SET niveau_id = EXCLUDED.niveau_id, titre = EXCLUDED.titre, type = EXCLUDED.type
+            SET niveau_id = EXCLUDED.niveau_id, titre = EXCLUDED.titre, type = EXCLUDED.type,
+                ordre = EXCLUDED.ordre
             """,
-            (niveau["id"], args.slug, args.titre, args.type),
+            (niveau["id"], args.slug, args.titre, args.type, args.ordre),
         )
-    print(f"Feuille \u00ab {args.titre} \u00bb ({args.slug}, type {args.type}) enregistr\u00e9e pour {args.niveau}.")
+    print(f"Feuille \u00ab {args.titre} \u00bb ({args.slug}, type {args.type}, ordre {args.ordre}) enregistr\u00e9e pour {args.niveau}.")
+
+
+def cmd_set_feuille_ordre(args):
+    """Définit l'ordre d'affichage d'une feuille (0 = défaut, négatif = avant les autres)."""
+    init_db()
+    feuille = query_one("SELECT id, slug, titre FROM devoirsfaits.feuilles WHERE slug = %s", (args.slug,))
+    if not feuille:
+        sys.exit(f"Feuille {args.slug} inconnue (créez-la avec add-feuille).")
+    with get_db() as db:
+        db.execute(
+            "UPDATE devoirsfaits.feuilles SET ordre = %s WHERE id = %s",
+            (args.ordre, feuille["id"]),
+        )
+    print(f"Ordre de « {feuille['titre']} » ({feuille['slug']}) réglé à {args.ordre}.")
 
 
 def cmd_list_feuilles(args):
     if args.niveau:
         rows = query_db(
             """
-            SELECT f.slug, f.titre, f.type, n.nom AS niveau, COUNT(x.id) AS nb_exercices
+            SELECT f.slug, f.titre, f.type, f.ordre, n.nom AS niveau, COUNT(x.id) AS nb_exercices
             FROM devoirsfaits.feuilles f
             JOIN devoirsfaits.niveaux n ON n.id = f.niveau_id
             LEFT JOIN devoirsfaits.exercices x ON x.feuille_id = f.id
             WHERE n.nom = %s
-            GROUP BY f.id, n.nom ORDER BY f.created_at DESC, f.id DESC
+            GROUP BY f.id, n.nom ORDER BY f.ordre ASC, f.created_at DESC, f.id DESC
             """,
             (args.niveau,),
         )
     else:
         rows = query_db(
             """
-            SELECT f.slug, f.titre, f.type, n.nom AS niveau, COUNT(x.id) AS nb_exercices
+            SELECT f.slug, f.titre, f.type, f.ordre, n.nom AS niveau, COUNT(x.id) AS nb_exercices
             FROM devoirsfaits.feuilles f
             JOIN devoirsfaits.niveaux n ON n.id = f.niveau_id
             LEFT JOIN devoirsfaits.exercices x ON x.feuille_id = f.id
-            GROUP BY f.id, n.nom ORDER BY n.nom, f.created_at DESC, f.id DESC
+            GROUP BY f.id, n.nom ORDER BY n.nom, f.ordre ASC, f.created_at DESC, f.id DESC
             """
         )
     if not rows:
         print("Aucune feuille.")
         return
-    print(f"{'SLUG':<24} {'TYPE':<9} {'NIVEAU':<8} {'EXOS':>4}  TITRE")
+    print(f"{'SLUG':<24} {'TYPE':<9} {'ORDRE':>5} {'NIVEAU':<8} {'EXOS':>4}  TITRE")
     for r in rows:
-        print(f"{r['slug']:<24} {r['type']:<9} {r['niveau']:<8} {r['nb_exercices']:>4}  {r['titre']}")
+        print(f"{r['slug']:<24} {r['type']:<9} {r['ordre']:>5} {r['niveau']:<8} {r['nb_exercices']:>4}  {r['titre']}")
 
 
 def cmd_set_feuille_exercice(args):
@@ -387,6 +402,23 @@ def cmd_add_prof(args):
 def _random_password(length: int = 6) -> str:
     alphabet = string.ascii_lowercase + string.digits
     return "".join(secrets.choice(alphabet) for _ in range(length))
+
+
+def cmd_set_admin(args):
+    """Donne le statut admin à un compte (--unset pour le retirer)."""
+    eleve = query_one(
+        "SELECT id, login, nom, prenom FROM devoirsfaits.eleves WHERE login = %s",
+        (args.login,),
+    )
+    if not eleve:
+        sys.exit(f"Login {args.login} inconnu.")
+    val = False if args.unset else True
+    with get_db() as db:
+        db.execute(
+            "UPDATE devoirsfaits.eleves SET est_admin = %s WHERE id = %s",
+            (val, eleve["id"]),
+        )
+    print(f"{eleve['prenom']} {eleve['nom']} ({eleve['login']}) — est_admin = {val}")
 
 
 def cmd_reset_password(args):
@@ -854,7 +886,14 @@ def main():
     p.add_argument("slug")
     p.add_argument("--titre", required=True)
     p.add_argument("--type", default="feuille", choices=["feuille", "dm", "interro", "autre"])
+    p.add_argument("--ordre", type=int, default=0,
+                   help="Ordre d'affichage (0 = défaut, négatif = affiché avant les autres)")
     p.set_defaults(fn=cmd_add_feuille)
+
+    p = sub.add_parser("set-feuille-ordre", help="Changer l'ordre d'affichage d'une feuille (0 = défaut, négatif = avant)")
+    p.add_argument("slug")
+    p.add_argument("ordre", type=int)
+    p.set_defaults(fn=cmd_set_feuille_ordre)
 
     p = sub.add_parser("list-feuilles", help="Lister les feuilles et leur nombre d'exercices")
     p.add_argument("--niveau")
@@ -902,6 +941,11 @@ def main():
     p.add_argument("--login", required=True)
     p.add_argument("--password", help="Sinon, demandé interactivement")
     p.set_defaults(fn=cmd_add_prof)
+
+    p = sub.add_parser("set-admin", help="Donner le statut admin à un compte (--unset pour retirer)")
+    p.add_argument("login")
+    p.add_argument("--unset", action="store_true", help="Retirer le statut admin au lieu de le donner")
+    p.set_defaults(fn=cmd_set_admin)
 
     p = sub.add_parser("reset-password", help="Réinitialiser le mot de passe d'un élève (génère 6 caractères aléatoires)")
     p.add_argument("login")
