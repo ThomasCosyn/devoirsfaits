@@ -227,6 +227,47 @@ def cmd_set_feuille_exercices(args):
     print(f"{len(ids)} exercice(s) rattaché(s) à « {feuille['titre']} » ({feuille['slug']}).")
 
 
+def cmd_del_exercices(args):
+    """Supprime les exercices dont le slug matche un motif fnmatch,
+    ainsi que leurs conversations et messages."""
+    init_db()
+    rows = query_db("SELECT id, slug, titre FROM devoirsfaits.exercices ORDER BY slug")
+    matches = [
+        r for r in rows
+        if any(fnmatch.fnmatchcase(r["slug"], p) for p in args.patterns)
+    ]
+    if not matches:
+        print("Aucun exercice ne correspond aux motifs donnés.")
+        return
+    print(f"{len(matches)} exercice(s) correspondant(s) :")
+    for r in matches:
+        print(f"  - {r['slug']}  {r['titre']}")
+    if not args.yes:
+        rep = input("Supprimer ces exercices et leurs conversations ? [o/N] ").strip().lower()
+        if rep not in ("o", "oui", "y", "yes"):
+            print("Annulé.")
+            return
+    ids = [r["id"] for r in matches]
+    with get_db() as db:
+        db.execute(
+            """
+            DELETE FROM devoirsfaits.messages m
+            USING devoirsfaits.conversations c
+            WHERE m.conversation_id = c.id AND c.exercice_id = ANY(%s)
+            """,
+            (ids,),
+        )
+        db.execute(
+            "DELETE FROM devoirsfaits.conversations WHERE exercice_id = ANY(%s)",
+            (ids,),
+        )
+        cur = db.execute(
+            "DELETE FROM devoirsfaits.exercices WHERE id = ANY(%s)",
+            (ids,),
+        )
+    print(f"{cur.rowcount} exercice(s) supprimé(s).")
+
+
 def cmd_import_chapitres(args):
     """Importe tous les .txt d'un dossier : nom de fichier = titre du chapitre.
     Convention : les fichiers préfixés « transversal- » sont injectés pour tous
@@ -875,6 +916,11 @@ def main():
 
     p = sub.add_parser("list-exercices", help="Lister les exercices")
     p.set_defaults(fn=cmd_list_exercices)
+
+    p = sub.add_parser("del-exercices", help="Supprimer les exercices dont le slug matche les motifs (fnmatch, ex: 'valeur-absolue-*')")
+    p.add_argument("patterns", nargs="+")
+    p.add_argument("--yes", action="store_true", help="Ne pas demander de confirmation")
+    p.set_defaults(fn=cmd_del_exercices)
 
     p = sub.add_parser("sync", help="Synchroniser les exercices depuis des fichiers .tex")
     p.add_argument("fichiers", nargs="+", help="Fichiers .tex (feuille + corrigé)")
