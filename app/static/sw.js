@@ -1,4 +1,4 @@
-const CACHE = 'exo-v3';
+const CACHE = 'exo-v4';
 const ASSETS = [
   '/static/styles.css',
   '/static/app.js',

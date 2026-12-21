@@ -1,6 +1,7 @@
 """Extraction des environnements askme / askmecorrection depuis un fichier .tex."""
 from __future__ import annotations
 
+import hashlib
 import re
 
 ASKME_RE = re.compile(
@@ -20,6 +21,41 @@ EXO_OPT_RE_TEMPLATE = (
 # Un slug : lettres minuscules (accents inclus), chiffres et tirets.
 # Un mot commençant par une majuscule est considéré comme un titre, pas un slug.
 SLUG_RE = re.compile(r"^[a-zà-öø-ÿœ][a-zà-öø-ÿœà-ÿ0-9]*(-[a-zà-öø-ÿœà-ÿ0-9]+)*$", re.UNICODE)
+
+
+def mask_comments(tex_content: str) -> str:
+    masked = list(tex_content)
+    commented = False
+    escaped = False
+    for index, char in enumerate(tex_content):
+        if commented:
+            if char == "\n":
+                commented = False
+            else:
+                masked[index] = " "
+        elif char == "%" and not escaped:
+            commented = True
+            masked[index] = " "
+        if char == "\\":
+            escaped = not escaped
+        else:
+            escaped = False
+    return "".join(masked)
+
+
+def exo_opt_identity(
+    arg1: str,
+    arg2: str,
+    titre_prefix: str = "Exercice",
+) -> tuple[str, str] | None:
+    arg1 = arg1.strip()
+    arg2 = arg2.strip()
+    if arg2 and SLUG_RE.match(arg2):
+        return arg2, arg1 or f"{titre_prefix} {arg2}"
+    if arg1 and not arg2 and SLUG_RE.match(arg1):
+        return arg1, f"{titre_prefix} {arg1}"
+    return None
+
 
 ASKMECORRECTION_RE = re.compile(
     r"\\begin\{askmecorrection\}\{([^}]*)\}(.*?)\\end\{askmecorrection\}",
@@ -190,7 +226,7 @@ def split_solution(body: str) -> tuple[str, str]:
 
 def extract_askme(tex_content: str) -> list[dict]:
     result = []
-    for m in ASKME_RE.finditer(tex_content):
+    for m in ASKME_RE.finditer(mask_comments(tex_content)):
         slug, titre, niveau, body = m.groups()
         enonce_body, solution = split_solution(body)
         result.append({
@@ -199,13 +235,16 @@ def extract_askme(tex_content: str) -> list[dict]:
             "niveau": niveau.strip(),
             "enonce": latex_to_text(enonce_body),
             "solution": solution,
+            "source_hash": hashlib.sha256(
+                tex_content.encode("utf-8") + b"\0" + enonce_body.encode("utf-8")
+            ).hexdigest(),
         })
     return result
 
 
 def extract_askmecorrection(tex_content: str) -> dict[str, str]:
     result = {}
-    for m in ASKMECORRECTION_RE.finditer(tex_content):
+    for m in ASKMECORRECTION_RE.finditer(mask_comments(tex_content)):
         slug, body = m.groups()
         result[slug.strip()] = latex_to_text(body)
     return result
@@ -224,16 +263,15 @@ def extract_exo_opt(
     result = []
     envs = "|".join(re.escape(e) for e in env_names)
     pattern = re.compile(EXO_OPT_RE_TEMPLATE % envs, re.S)
-    for m in pattern.finditer(tex_content):
-        arg1 = (m.group("arg1") or "").strip()
-        arg2 = (m.group("arg2") or "").strip()
-        # [titre][slug] ou [slug] seul (ressemblant à un slug)
-        if arg2 and SLUG_RE.match(arg2):
-            slug, titre = arg2, (arg1 or f"{titre_prefix} {arg2}")
-        elif arg1 and not arg2 and SLUG_RE.match(arg1):
-            slug, titre = arg1, f"{titre_prefix} {arg1}"
-        else:
+    for m in pattern.finditer(mask_comments(tex_content)):
+        identity = exo_opt_identity(
+            m.group("arg1") or "",
+            m.group("arg2") or "",
+            titre_prefix=titre_prefix,
+        )
+        if not identity:
             continue
+        slug, titre = identity
         enonce_body, solution = split_solution(m.group("body"))
         result.append({
             "slug": slug,
@@ -241,6 +279,9 @@ def extract_exo_opt(
             "niveau": None,
             "enonce": latex_to_text(enonce_body),
             "solution": solution,
+            "source_hash": hashlib.sha256(
+                tex_content.encode("utf-8") + b"\0" + enonce_body.encode("utf-8")
+            ).hexdigest(),
         })
     return result
 
@@ -250,7 +291,7 @@ def extract_feuille(tex_content: str) -> dict | None:
 
     Retourne {"slug", "titre", "type"} ou None si le fichier ne déclare pas de feuille.
     """
-    m = ASKMEFEUILLE_RE.search(tex_content)
+    m = ASKMEFEUILLE_RE.search(mask_comments(tex_content))
     if not m:
         return None
     type_ = (m.group(1) or "feuille").strip().lower()
