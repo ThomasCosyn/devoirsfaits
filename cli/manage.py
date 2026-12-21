@@ -532,8 +532,34 @@ def cmd_list_exercices(args):
         print(f"{r['slug']:<28} {r['niveau']:<10} {r['titre']}")
 
 
+def _render_paths(
+    fichiers: list[str],
+    exo_envs: tuple[str, ...],
+    dpi: int,
+) -> dict[str, list[bytes]]:
+    from cli.latex_render import RenderError, render_tex_file
+
+    rendus: dict[str, list[bytes]] = {}
+    for fichier in fichiers:
+        try:
+            current = render_tex_file(fichier, env_names=exo_envs, dpi=dpi)
+        except (RenderError, OSError, UnicodeError) as exc:
+            sys.exit(f"Rendu PDF impossible pour {fichier} : {exc}")
+        for slug, images in current.items():
+            if slug in rendus:
+                sys.exit(f"Slug dupliqué dans les fichiers synchronisés : {slug}")
+            rendus[slug] = images
+    return rendus
+
+
 def cmd_sync(args):
     """Synchronise les exercices depuis des fichiers .tex (accès direct à la base)."""
+    exo_envs = tuple(args.exo_env or DEFAULT_EXO_ENVS)
+    rendus = (
+        _render_paths(args.fichiers, exo_envs, args.render_dpi)
+        if getattr(args, "render", False)
+        else None
+    )
     fichiers = []
     for fichier in args.fichiers:
         if not Path(fichier).exists():
@@ -543,7 +569,8 @@ def cmd_sync(args):
         result = sync_tex_files(
             fichiers,
             niveau=args.niveau,
-            exo_envs=tuple(args.exo_env or DEFAULT_EXO_ENVS),
+            exo_envs=exo_envs,
+            rendus=rendus,
         )
     except psycopg.OperationalError:
         sys.exit(
@@ -559,6 +586,8 @@ def cmd_sync(args):
     for f in result.get("feuilles", []):
         print(f"📄 feuille « {f['titre']} » ({f['slug']}, type {f['type']})")
     print(f"Sync terminé : {result['created']} créé(s), {result['updated']} mis à jour.")
+    if getattr(args, "render", False):
+        print(f"Rendus PDF : {result.get('rendus', 0)} page(s) PNG synchronisée(s).")
 
 
 def cmd_sync_remote(args):
@@ -566,6 +595,12 @@ def cmd_sync_remote(args):
     import httpx
 
     base = args.url.rstrip("/")
+    exo_envs = tuple(args.exo_env or DEFAULT_EXO_ENVS)
+    rendus = (
+        _render_paths(args.fichiers, exo_envs, args.render_dpi)
+        if getattr(args, "render", False)
+        else None
+    )
     fichiers = []
     for f in args.fichiers:
         if not Path(f).exists():
@@ -582,13 +617,23 @@ def cmd_sync_remote(args):
                 "Échec de connexion (vérifiez l'URL, le login et le mot de passe "
                 "d'un compte enseignant)."
             )
-        files = [("fichiers", (name, data, "text/plain; charset=utf-8")) for name, data in fichiers]
+        files = [("fichiers", (name, content, "text/plain; charset=utf-8")) for name, content in fichiers]
         data = {}
         if args.niveau:
             data["niveau"] = args.niveau
         if args.exo_env:
             data["exo_env"] = args.exo_env
-        r = client.post("/api/sync", files=files, data=data)
+        if rendus is not None:
+            manifest: dict[str, list[str]] = {}
+            for slug_index, (slug, images) in enumerate(rendus.items()):
+                names = []
+                for position, content in enumerate(images):
+                    name = f"rendu-{slug_index}-{position}.png"
+                    names.append(name)
+                    files.append(("rendus", (name, content, "image/png")))
+                manifest[slug] = names
+            data["rendus_manifest"] = json.dumps(manifest, ensure_ascii=False)
+        r = client.post("/api/sync", files=files, data=data, timeout=300)
     if r.status_code == 401:
         sys.exit("Non authentifié.")
     if r.status_code == 403:
@@ -601,6 +646,8 @@ def cmd_sync_remote(args):
     for f in res.get("feuilles", []):
         print(f"📄 feuille « {f['titre']} » ({f['slug']}, type {f['type']})")
     print(f"Sync terminé : {res.get('created', 0)} créé(s), {res.get('updated', 0)} mis à jour.")
+    if getattr(args, "render", False):
+        print(f"Rendus PDF : {res.get('rendus', 0)} page(s) PNG synchronisée(s).")
 
 
 def cmd_seed_demo(args):
@@ -970,6 +1017,8 @@ def main():
     p.add_argument("fichiers", nargs="+", help="Fichiers .tex (feuille + corrigé)")
     p.add_argument("--niveau", help="Niveau par défaut pour les \\begin{exo}[slug] sans \\askmeniveau")
     p.add_argument("--exo-env", nargs="*", default=[], help="Noms des environnements exo à extraire (défaut : exo exercice Exo)")
+    p.add_argument("--render", action="store_true", help="Compiler les exercices en PNG fidèles au PDF et les synchroniser")
+    p.add_argument("--render-dpi", type=int, default=150, help="Résolution des PNG (72 à 300, défaut : 150)")
     p.set_defaults(fn=cmd_sync)
 
     p = sub.add_parser("sync-remote", help="Synchroniser via l'API du serveur déployé (compte prof requis, aucun accès direct à la base)")
@@ -979,6 +1028,8 @@ def main():
     p.add_argument("--password", help="Sinon demandé interactivement")
     p.add_argument("--niveau", help="Niveau par défaut pour les \\begin{exo}[slug] sans \\askmeniveau")
     p.add_argument("--exo-env", nargs="*", default=[], help="Noms des environnements exo à extraire (défaut : exo exercice Exo)")
+    p.add_argument("--render", action="store_true", help="Compiler les exercices en PNG fidèles au PDF et les synchroniser")
+    p.add_argument("--render-dpi", type=int, default=150, help="Résolution des PNG (72 à 300, défaut : 150)")
     p.set_defaults(fn=cmd_sync_remote)
 
     p = sub.add_parser("gen-reponses", help="Générer en lot reponse_finale/methode/etapes via Mistral (statut brouillon)")
