@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from io import BytesIO
 from pathlib import Path
 
@@ -20,7 +20,7 @@ from cli.latex_extract import (
 )
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
-_MARKER_RE = re.compile(r"ASKME([BE])(\d{8})")
+_MARKER_RE = re.compile(r"ASKME([A-Z])(\d{8})")
 
 
 class RenderError(RuntimeError):
@@ -32,6 +32,10 @@ class RenderBlock:
     slug: str
     start: int
     end: int
+    column_group: int = -1
+    column_count: int = 1
+    group_start: int = -1
+    group_end: int = -1
 
 
 @dataclass(frozen=True)
@@ -52,6 +56,26 @@ def _marker(kind: str, index: int) -> str:
     return f"ASKME{kind}{index:08d}"
 
 
+def _multicols_groups(masked: str) -> list[tuple[int, int, int]]:
+    token = re.compile(
+        r"\\begin\{multicols\*?\}(?:\[[^\]]*\])?\{(\d+)\}"
+        r"|\\end\{multicols\*?\}"
+    )
+    stack: list[tuple[int, int]] = []
+    groups: list[tuple[int, int, int]] = []
+    for match in token.finditer(masked):
+        if match.group(0).startswith("\\begin"):
+            if stack:
+                raise RenderError("Les environnements multicols imbriqués ne sont pas supportés.")
+            stack.append((match.start(), int(match.group(1))))
+        elif stack:
+            start, count = stack.pop()
+            groups.append((start, match.end(), count))
+    if stack:
+        raise RenderError("Environnement multicols non terminé dans le source LaTeX.")
+    return sorted(groups, key=lambda group: group[0])
+
+
 def find_render_blocks(
     tex_content: str,
     env_names: tuple[str, ...] = ("exo", "exercice", "Exo"),
@@ -70,6 +94,24 @@ def find_render_blocks(
             slug, _titre = identity
             blocks.append(RenderBlock(slug, match.start(), match.end()))
     blocks.sort(key=lambda block: block.start)
+    groups = [group for group in _multicols_groups(masked) if group[2] > 1]
+    for group_id, (group_start, group_end, column_count) in enumerate(groups):
+        for index, block in enumerate(blocks):
+            overlaps = block.start < group_end and block.end > group_start
+            contained = block.start >= group_start and block.end <= group_end
+            contains_group = block.start <= group_start and block.end >= group_end
+            if overlaps and not contained and not contains_group:
+                raise RenderError(
+                    f"L'exercice {block.slug} chevauche une frontière multicols."
+                )
+            if contained:
+                blocks[index] = replace(
+                    block,
+                    column_group=group_id,
+                    column_count=column_count,
+                    group_start=group_start,
+                    group_end=group_end,
+                )
     seen: set[str] = set()
     for block in blocks:
         if block.slug in seen:
@@ -90,8 +132,8 @@ def insert_render_markers(tex_content: str, blocks: list[RenderBlock]) -> str:
     if not document:
         raise RenderError("Le rendu fidèle nécessite un document LaTeX complet avec \\begin{document}.")
     marked = tex_content
-    for index in range(len(blocks) - 1, -1, -1):
-        block = blocks[index]
+    edits: list[tuple[int, int, str, int]] = []
+    for index, block in enumerate(blocks):
         wrapped = (
             "\\begin{askmerender}\n"
             f"\\askmerendermarker{{{_marker('B', index)}}}\n"
@@ -99,7 +141,25 @@ def insert_render_markers(tex_content: str, blocks: list[RenderBlock]) -> str:
             + f"\n\\askmerendermarker{{{_marker('E', index)}}}\n"
             "\\end{askmerender}"
         )
-        marked = marked[:block.start] + wrapped + marked[block.end:]
+        edits.append((block.start, block.end, wrapped, 1))
+    groups = {
+        block.column_group: (block.group_start, block.group_end)
+        for block in blocks
+        if block.column_group >= 0
+    }
+    for group_id, (group_start, group_end) in groups.items():
+        edits.append(
+            (group_start, group_start, f"\\askmerendermarker{{{_marker('S', group_id)}}}\n", 0)
+        )
+        edits.append(
+            (group_end, group_end, f"\\askmerendermarker{{{_marker('T', group_id)}}}\n", 2)
+        )
+    for start, end, replacement, _order in sorted(
+        edits,
+        key=lambda edit: (edit[0], edit[3]),
+        reverse=True,
+    ):
+        marked = marked[:start] + replacement + marked[end:]
     marked = re.sub(
         r"\\usepackage(?:\[([^\]]*)\])?\{askme\}",
         _sans_solutions,
@@ -109,7 +169,9 @@ def insert_render_markers(tex_content: str, blocks: list[RenderBlock]) -> str:
 \usepackage{xcolor}
 \newenvironment{askmerender}{}{}
 \newcommand{\askmerendermarker}[1]{%
+  \nointerlineskip
   \hbox to 0pt{\raisebox{0pt}[0pt][0pt]{\textcolor{white}{\tiny\ttfamily #1}}\hss}%
+  \nointerlineskip
 }
 """
     document = re.search(r"\\begin\{document\}", mask_comments(marked))
@@ -282,6 +344,7 @@ def _trim_white(
     page_index: int,
     scale_x: float,
     scale_y: float,
+    offset_x: int,
     offset_y: int,
     mask_page_number: bool,
 ):
@@ -297,9 +360,9 @@ def _trim_white(
                 continue
             x_min, y_min, x_max, y_max = word.box
             box = (
-                max(0, round(x_min * scale_x) - 2),
+                max(0, round(x_min * scale_x) - offset_x - 2),
                 max(0, round(y_min * scale_y) - offset_y - 2),
-                min(image.width, round(x_max * scale_x) + 2),
+                min(image.width, round(x_max * scale_x) - offset_x + 2),
                 min(image.height, round(y_max * scale_y) - offset_y + 2),
             )
             if box[2] > box[0] and box[3] > box[1]:
@@ -317,73 +380,337 @@ def _trim_white(
     return image.crop(box)
 
 
+Box = tuple[float, float, float, float]
+BlockLocation = tuple[int, Box, int, Box]
+
+
+def _locate_block_markers(
+    pages: list[PdfPage],
+    blocks: list[RenderBlock],
+) -> list[BlockLocation]:
+    locations: list[BlockLocation] = []
+    for index, block in enumerate(blocks):
+        found: list[tuple[int, Box]] = []
+        for marker in (_marker("B", index), _marker("E", index)):
+            matches = [
+                (page_index, page.markers[marker])
+                for page_index, page in enumerate(pages)
+                if marker in page.markers
+            ]
+            if len(matches) != 1:
+                raise RenderError(
+                    f"Marqueur {marker} introuvable ou ambigu pour l'exercice {block.slug}; "
+                    "aucun rendu n'a été accepté."
+                )
+            found.append(matches[0])
+        (start_page, start), (end_page, finish) = found
+        if start_page > end_page:
+            raise RenderError(f"Bornes de pages incohérentes pour l'exercice {block.slug}.")
+        locations.append((start_page, start, end_page, finish))
+    return locations
+
+
+def _find_group_marker(
+    pages: list[PdfPage],
+    group_id: int,
+    kind: str,
+) -> tuple[int, Box]:
+    marker = _marker(kind, group_id)
+    found = [
+        (page_index, page.markers[marker])
+        for page_index, page in enumerate(pages)
+        if marker in page.markers
+    ]
+    if len(found) != 1:
+        raise RenderError(f"Marqueur {marker} introuvable ou ambigu pour le groupe multicols.")
+    return found[0]
+
+
+def _crop_region(
+    page: PdfPage,
+    page_path: Path,
+    page_index: int,
+    rect: Box,
+    mask_page_number: bool,
+    slug: str,
+) -> bytes:
+    from PIL import Image
+
+    x_min, y_min, x_max, y_max = rect
+    with Image.open(page_path) as image:
+        scale_x = image.width / page.width
+        scale_y = image.height / page.height
+        box = (
+            max(0, round(x_min * scale_x)),
+            max(0, round(y_min * scale_y)),
+            min(image.width, round(x_max * scale_x)),
+            min(image.height, round(y_max * scale_y)),
+        )
+        if box[2] <= box[0] or box[3] <= box[1]:
+            raise RenderError(f"Zone de rendu vide pour l'exercice {slug}.")
+        cropped = _trim_white(
+            image.crop(box),
+            page,
+            page_index,
+            scale_x,
+            scale_y,
+            box[0],
+            box[1],
+            mask_page_number,
+        )
+        buffer = BytesIO()
+        cropped.save(buffer, format="PNG", optimize=True)
+        return buffer.getvalue()
+
+
+def _standard_images(
+    index: int,
+    blocks: list[RenderBlock],
+    locations: list[BlockLocation],
+    pages: list[PdfPage],
+    page_paths: list[Path],
+) -> list[bytes]:
+    block = blocks[index]
+    start_page, start, end_page, finish = locations[index]
+    margin = 6.0
+    images: list[bytes] = []
+    for page_index in range(start_page, end_page + 1):
+        page = pages[page_index]
+        if page_index != end_page:
+            y_max = page.height
+        elif index + 1 < len(blocks) and locations[index + 1][0] == page_index:
+            next_block = blocks[index + 1]
+            next_start = locations[index + 1][1]
+            if next_block.column_group >= 0:
+                group_page, group_start = _find_group_marker(
+                    pages,
+                    next_block.column_group,
+                    "S",
+                )
+                y_max = group_start[1] if group_page == page_index else next_start[1]
+            else:
+                y_max = next_start[1]
+        else:
+            y_max = min(page.height, finish[3] + margin)
+        if page_index == start_page:
+            y_min = _first_content_y(
+                page,
+                0.0,
+                page.width,
+                max(0.0, start[1] - margin),
+                y_max,
+            )
+        else:
+            y_min = 0.0
+        images.append(
+            _crop_region(
+                page,
+                page_paths[page_index],
+                page_index,
+                (0.0, y_min, page.width, y_max),
+                start_page != end_page,
+                block.slug,
+            )
+        )
+    return images
+
+
+def _group_boxes(
+    group_id: int,
+    blocks: list[RenderBlock],
+    locations: list[BlockLocation],
+    page_index: int | None = None,
+) -> list[Box]:
+    boxes: list[Box] = []
+    for index, block in enumerate(blocks):
+        if block.column_group != group_id:
+            continue
+        start_page, start, end_page, finish = locations[index]
+        if page_index is None or start_page == page_index:
+            boxes.append(start)
+        if page_index is None or end_page == page_index:
+            boxes.append(finish)
+    return boxes
+
+
+def _column_lefts(boxes: list[Box], column_count: int) -> list[float]:
+    values = sorted(box[0] for box in boxes)
+    if len(values) < 2 or column_count < 2 or values[-1] - values[0] < 40:
+        return []
+    centers = [
+        values[0] + (values[-1] - values[0]) * index / (column_count - 1)
+        for index in range(column_count)
+    ]
+    for _ in range(20):
+        groups: list[list[float]] = [[] for _ in range(column_count)]
+        for value in values:
+            index = min(
+                range(column_count),
+                key=lambda candidate: abs(value - centers[candidate]),
+            )
+            groups[index].append(value)
+        if any(not group for group in groups):
+            return []
+        updated = [sum(group) / len(group) for group in groups]
+        if max(abs(a - b) for a, b in zip(centers, updated)) < 0.01:
+            return sorted(updated)
+        centers = updated
+    return sorted(centers)
+
+
+def _first_content_y(
+    page: PdfPage,
+    x_min: float,
+    x_max: float,
+    after: float,
+    before: float,
+) -> float:
+    candidates = []
+    for word in page.words:
+        if _MARKER_RE.search(word.text):
+            continue
+        x0, y0, x1, _y1 = word.box
+        center_x = (x0 + x1) / 2
+        if x_min <= center_x <= x_max and after <= y0 < before:
+            candidates.append(y0)
+    return min(candidates) if candidates else after
+
+
+def _column_images(
+    index: int,
+    blocks: list[RenderBlock],
+    locations: list[BlockLocation],
+    pages: list[PdfPage],
+    page_paths: list[Path],
+) -> list[bytes]:
+    block = blocks[index]
+    start_page, start, end_page, finish = locations[index]
+    group_id = block.column_group
+    group_start_page, group_start = _find_group_marker(pages, group_id, "S")
+    group_end_page, group_end = _find_group_marker(pages, group_id, "T")
+    if group_start_page > start_page or end_page > group_end_page:
+        raise RenderError(f"Bornes multicols incohérentes pour l'exercice {block.slug}.")
+    lefts = _column_lefts(
+        _group_boxes(group_id, blocks, locations),
+        block.column_count,
+    )
+    if len(lefts) != block.column_count or any(
+        right - left < 20 for left, right in zip(lefts, lefts[1:])
+    ):
+        raise RenderError(f"Colonnes multicols illisibles pour l'exercice {block.slug}.")
+    start_column = min(
+        range(block.column_count),
+        key=lambda column: abs(start[0] - lefts[column]),
+    )
+    end_column = min(
+        range(block.column_count),
+        key=lambda column: abs(finish[0] - lefts[column]),
+    )
+    if start_page == end_page and end_column < start_column:
+        raise RenderError(f"Ordre de colonnes incohérent pour l'exercice {block.slug}.")
+    group_indices = [
+        candidate_index
+        for candidate_index, candidate in enumerate(blocks)
+        if candidate.column_group == group_id
+    ]
+    last_group_index = max(group_indices)
+    margin = 1.0
+    images: list[bytes] = []
+    for page_index in range(start_page, end_page + 1):
+        page = pages[page_index]
+        if page_index == start_page == end_page:
+            first_column, last_column = start_column, end_column
+        elif page_index == start_page:
+            first_column, last_column = start_column, block.column_count - 1
+        elif page_index == end_page:
+            first_column, last_column = 0, end_column
+        else:
+            first_column, last_column = 0, block.column_count - 1
+        top = group_start[1] - margin if page_index == group_start_page else lefts[0]
+        bottom = (
+            group_end[1] - margin
+            if page_index == group_end_page
+            else page.height - lefts[0]
+        )
+        top = max(0.0, top)
+        bottom = min(page.height, bottom)
+        for column in range(first_column, last_column + 1):
+            x_min = max(0.0, lefts[column] - margin)
+            x_max = (
+                lefts[column + 1] - margin
+                if column + 1 < block.column_count
+                else min(page.width, page.width - lefts[0] + margin)
+            )
+            if page_index == start_page and column == start_column:
+                y_min = max(top, start[1] - margin)
+            else:
+                content_after = (
+                    group_start[3] if page_index == group_start_page else top
+                )
+                y_min = max(
+                    top,
+                    _first_content_y(page, x_min, x_max, content_after, bottom),
+                )
+            if page_index == end_page and column == end_column:
+                if index == last_group_index:
+                    y_max = min(bottom, finish[3] + margin)
+                else:
+                    next_start_page, next_start, _end_page, _finish = locations[index + 1]
+                    next_column = min(
+                        range(block.column_count),
+                        key=lambda candidate: abs(next_start[0] - lefts[candidate]),
+                    )
+                    if next_start_page == page_index and next_column == column:
+                        y_max = min(bottom, next_start[1])
+                    else:
+                        y_max = min(bottom, finish[1] - margin)
+            else:
+                y_max = bottom
+            if x_max <= x_min or y_max <= y_min:
+                raise RenderError(
+                    f"Zone de rendu vide pour l'exercice {block.slug}, colonne {column + 1}."
+                )
+            images.append(
+                _crop_region(
+                    page,
+                    page_paths[page_index],
+                    page_index,
+                    (x_min, y_min, x_max, y_max),
+                    start_page != end_page,
+                    block.slug,
+                )
+            )
+    return images
+
+
 def crop_rendered_pages(
     bbox_path: Path,
     page_paths: list[Path],
     blocks: list[RenderBlock],
 ) -> dict[str, list[bytes]]:
-    from PIL import Image
-
     pages = parse_bbox(bbox_path)
     ordered_paths = sorted(page_paths, key=_page_number)
     if [_page_number(path) for path in ordered_paths] != list(range(1, len(pages) + 1)):
         raise RenderError("Les pages PNG ne correspondent pas aux pages du PDF.")
+    locations = _locate_block_markers(pages, blocks)
     rendered: dict[str, list[bytes]] = {}
-    margin = 6.0
     for index, block in enumerate(blocks):
-        begin = _marker("B", index)
-        end = _marker("E", index)
-        locations: list[tuple[int, tuple[float, float, float, float]]] = []
-        for marker in (begin, end):
-            found = [
-                (page_index, page.markers[marker])
-                for page_index, page in enumerate(pages)
-                if marker in page.markers
-            ]
-            if len(found) != 1:
-                raise RenderError(
-                    f"Marqueur {marker} introuvable ou ambigu pour l'exercice {block.slug}; "
-                    "aucun rendu n'a été accepté."
-                )
-            locations.append(found[0])
-        (start_page, start), (end_page, finish) = locations
-        if start_page > end_page:
-            raise RenderError(f"Bornes de pages incohérentes pour l'exercice {block.slug}.")
-        images: list[bytes] = []
-        for page_index in range(start_page, end_page + 1):
-            page = pages[page_index]
-            if page_index == start_page:
-                y_min = max(0.0, start[1] - margin)
-            else:
-                y_min = 0.0
-            if page_index == end_page:
-                y_max = min(page.height, finish[3] + margin)
-            else:
-                y_max = page.height
-            if y_max <= y_min:
-                raise RenderError(f"Zone de rendu vide pour l'exercice {block.slug}.")
-            with Image.open(ordered_paths[page_index]) as image:
-                scale_x = image.width / page.width
-                scale_y = image.height / page.height
-                box = (
-                    0,
-                    round(y_min * scale_y),
-                    image.width,
-                    min(image.height, round(y_max * scale_y)),
-                )
-                cropped = _trim_white(
-                    image.crop(box),
-                    page,
-                    page_index,
-                    scale_x,
-                    scale_y,
-                    box[1],
-                    mask_page_number=start_page != end_page,
-                )
-                buffer = BytesIO()
-                cropped.save(buffer, format="PNG", optimize=True)
-                images.append(buffer.getvalue())
-        rendered[block.slug] = images
+        if block.column_group >= 0:
+            rendered[block.slug] = _column_images(
+                index,
+                blocks,
+                locations,
+                pages,
+                ordered_paths,
+            )
+        else:
+            rendered[block.slug] = _standard_images(
+                index,
+                blocks,
+                locations,
+                pages,
+                ordered_paths,
+            )
     return rendered
 
 

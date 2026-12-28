@@ -181,7 +181,9 @@ Le CLI insère des marqueurs invisibles, compile le document complet puis décou
 de chaque exercice. Les PNG sont envoyés avec leur slug et stockés dans PostgreSQL ; la version
 textuelle reste utilisée par l'IA. L'option `showsolutions` est désactivée pendant cette compilation
 pour ne jamais exposer un corrigé. Un slug dupliqué, un marqueur introuvable ou un manifeste
-incomplet interrompt la synchronisation au lieu d'associer le mauvais rendu.
+incomplet interrompt la synchronisation au lieu d'associer le mauvais rendu. Dans un environnement
+`multicols`, chaque colonne est découpée séparément puis les segments sont assemblés dans l'ordre de
+lecture ; les `multicols` imbriqués sont refusés explicitement.
 
 Lors d'une synchronisation sans `--render`, un ancien PNG est conservé si le source est inchangé,
 mais supprimé si le corps, le préambule ou les macros ont changé ; le repli texte est alors affiché
