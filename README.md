@@ -75,6 +75,9 @@ python cli/manage.py add-feuille 2nd dm-3 --titre "DM n°3" --type dm   # une fe
 python cli/manage.py list-feuilles [--niveau 2nd]
 python cli/manage.py set-feuille-exercice ex-pgcd-01 dm-3   # rattache (feuille omise = détacher)
 python cli/manage.py set-feuille-exercices dm-3 'dm3-*' 'ex-pgcd-*'   # rattachement en lot (motifs fnmatch)
+python cli/manage.py set-chapitre-exercice ex-pgcd-01 2nd "Arithmétique"   # chapitres d'un exercice
+python cli/manage.py set-chapitre-exercices 2nd "Arithmétique" --motifs 'dm3-*'   # lot par motifs de slug
+python cli/manage.py set-chapitre-feuille dm-3 2nd "Arithmétique"   # chapitres hérités par tous les exos de la feuille
 # Base non joignable depuis votre poste (architecture conteneurisée, base en
 # private network) ? La synchro passe par le serveur déployé (compte prof) :
 python cli/manage.py sync-remote https://assistant.votredomaine.fr feuille.tex corrige.tex --login <compte-prof>

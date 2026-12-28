@@ -127,7 +127,7 @@ def _get_exercice(slug: str):
     exo = query_one(
         """
         SELECT x.id, x.niveau_id, x.slug, x.titre, x.enonce, x.correction,
-               x.chapitre_id, x.reponse_finale, x.methode, x.etapes, x.statut,
+               x.chapitre_id, x.feuille_id, x.reponse_finale, x.methode, x.etapes, x.statut,
                n.nom AS niveau_nom, n.programme
         FROM devoirsfaits.exercices x JOIN devoirsfaits.niveaux n ON n.id = x.niveau_id
         WHERE x.slug = %s
@@ -149,6 +149,17 @@ def _get_exercice(slug: str):
                 (exo["id"],),
             )
         ]
+        if exo.get("feuille_id") is not None:
+            exo["chapitre_ids"] = sorted(
+                set(exo["chapitre_ids"])
+                | {
+                    r["chapitre_id"]
+                    for r in query_db(
+                        "SELECT chapitre_id FROM devoirsfaits.feuilles_chapitres WHERE feuille_id = %s",
+                        (exo["feuille_id"],),
+                    )
+                }
+            )
     return exo
 
 

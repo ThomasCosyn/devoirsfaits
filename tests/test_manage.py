@@ -105,3 +105,102 @@ def test_set_admin_login_inconnu(monkeypatch):
     monkeypatch.setattr(manage, "query_one", lambda sql, params=(): None)
     with pytest.raises(SystemExit):
         manage.cmd_set_admin(argparse.Namespace(login="inconnu", unset=False))
+
+
+# --- set-chapitre-feuille / set-chapitre-exercices ---------------------------
+
+
+def _patch_chapitres(monkeypatch, feuille, chapitres):
+    """Bouchonne query_one : lookup feuille puis résolution des titres de chapitres."""
+    def fake_query_one(sql, params=()):
+        if "FROM devoirsfaits.feuilles" in sql:
+            return feuille
+        if "programme_chapitres" in sql:
+            return chapitres.get(params[0])
+        return None
+
+    monkeypatch.setattr(manage, "query_one", fake_query_one)
+
+
+def test_set_chapitre_feuille_rattache_et_ignore_les_transversaux(monkeypatch, capsys):
+    executed = []
+    _patch_db(monkeypatch, executed)
+    _patch_chapitres(
+        monkeypatch,
+        feuille={"id": 5, "slug": "dm-3", "niveau_nom": "2nd"},
+        chapitres={
+            "Arithmétique": {"id": 7, "transversal": False},
+            "Calcul et automatismes": {"id": 9, "transversal": True},
+        },
+    )
+    manage.cmd_set_chapitre_feuille(
+        argparse.Namespace(feuille="dm-3", niveau="2nd",
+                           chapitres=["Arithmétique", "Calcul et automatismes"])
+    )
+    deletes = [(sql, params) for sql, params in executed if "DELETE FROM devoirsfaits.feuilles_chapitres" in sql]
+    assert deletes == [("DELETE FROM devoirsfaits.feuilles_chapitres WHERE feuille_id = %s", (5,))]
+    inserts = [params for sql, params in executed if "INSERT INTO devoirsfaits.feuilles_chapitres" in sql]
+    assert inserts == [(5, 7)]
+    assert "rattachée à 1 chapitre(s)" in capsys.readouterr().out
+
+
+def test_set_chapitre_feuille_inconnue(monkeypatch):
+    _patch_db(monkeypatch, [])
+    _patch_chapitres(monkeypatch, feuille=None, chapitres={})
+    with pytest.raises(SystemExit):
+        manage.cmd_set_chapitre_feuille(argparse.Namespace(feuille="dm-9", niveau="2nd", chapitres=["Arithmétique"]))
+
+
+def test_set_chapitre_feuille_niveau_ne_correspond_pas(monkeypatch):
+    _patch_db(monkeypatch, [])
+    _patch_chapitres(
+        monkeypatch,
+        feuille={"id": 5, "slug": "dm-3", "niveau_nom": "3e"},
+        chapitres={"Arithmétique": {"id": 7, "transversal": False}},
+    )
+    with pytest.raises(SystemExit):
+        manage.cmd_set_chapitre_feuille(argparse.Namespace(feuille="dm-3", niveau="2nd", chapitres=["Arithmétique"]))
+
+
+def test_set_chapitre_feuille_chapitre_inconnu(monkeypatch):
+    _patch_db(monkeypatch, [])
+    _patch_chapitres(
+        monkeypatch,
+        feuille={"id": 5, "slug": "dm-3", "niveau_nom": "2nd"},
+        chapitres={},
+    )
+    with pytest.raises(SystemExit):
+        manage.cmd_set_chapitre_feuille(argparse.Namespace(feuille="dm-3", niveau="2nd", chapitres=["Inconnu"]))
+
+
+def test_set_chapitre_exercices_rattache_en_lot_par_motif(monkeypatch, capsys):
+    executed = []
+    _patch_db(monkeypatch, executed)
+    _patch_chapitres(
+        monkeypatch,
+        feuille=None,
+        chapitres={"Arithmétique": {"id": 7, "transversal": False}},
+    )
+    manage.cmd_set_chapitre_exercices(
+        argparse.Namespace(niveau="2nd", chapitres=["Arithmétique"], motifs=["valeur-absolue-*"])
+    )
+    deletes = [params for sql, params in executed if "DELETE FROM devoirsfaits.exercices_chapitres" in sql]
+    assert deletes == [(1,), (2,)]
+    inserts = [params for sql, params in executed if "INSERT INTO devoirsfaits.exercices_chapitres" in sql]
+    assert inserts == [(1, 7), (2, 7)]
+    assert "2 exercice(s) rattaché(s) à 1 chapitre(s)" in capsys.readouterr().out
+
+
+def test_set_chapitre_exercices_aucun_match(monkeypatch, capsys):
+    executed = []
+    _patch_db(monkeypatch, executed)
+    _patch_chapitres(
+        monkeypatch,
+        feuille=None,
+        chapitres={"Arithmétique": {"id": 7, "transversal": False}},
+    )
+    manage.cmd_set_chapitre_exercices(
+        argparse.Namespace(niveau="2nd", chapitres=["Arithmétique"], motifs=["inexistant-*"])
+    )
+    assert executed == []
+    assert "Aucun exercice" in capsys.readouterr().out
