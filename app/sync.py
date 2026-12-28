@@ -7,6 +7,7 @@ Logique partagée entre :
 """
 from __future__ import annotations
 
+import hashlib
 import re
 import sys
 import unicodedata
@@ -66,10 +67,59 @@ def resolve_feuille(nom: str, content: str, nb_exos: int) -> dict | None:
     return None
 
 
+def _validate_rendus(exercices: dict[str, dict], rendus: dict[str, list[bytes]] | None) -> str | None:
+    if rendus is None:
+        return None
+    missing = sorted(set(exercices) - set(rendus))
+    unknown = sorted(set(rendus) - set(exercices))
+    if missing:
+        return "Rendus PDF manquants pour : " + ", ".join(missing)
+    if unknown:
+        return "Rendus PDF associés à des slugs absents du source : " + ", ".join(unknown)
+    for slug, images in rendus.items():
+        if not images:
+            return f"Aucun rendu PDF pour l'exercice {slug}."
+        if any(not isinstance(image, bytes) or not image.startswith(b"\x89PNG\r\n\x1a\n") for image in images):
+            return f"Rendu PNG invalide pour l'exercice {slug}."
+    return None
+
+
+def _source_hash(exo: dict) -> str:
+    return exo.get("source_hash") or hashlib.sha256(exo["enonce"].encode("utf-8")).hexdigest()
+
+
+def _store_rendus(
+    db,
+    exercice_id: int,
+    source_hash: str,
+    images: list[bytes] | None,
+    replace: bool,
+) -> int:
+    rows = db.execute(
+        "SELECT position, source_hash FROM devoirsfaits.exercice_rendus "
+        "WHERE exercice_id = %s ORDER BY position",
+        (exercice_id,),
+    ).fetchall()
+    if replace:
+        db.execute("DELETE FROM devoirsfaits.exercice_rendus WHERE exercice_id = %s", (exercice_id,))
+        for position, content in enumerate(images or []):
+            db.execute(
+                "INSERT INTO devoirsfaits.exercice_rendus "
+                "(exercice_id, position, source_hash, content) VALUES (%s, %s, %s, %s)",
+                (exercice_id, position, source_hash, content),
+            )
+        return len(images or [])
+    if rows and any(row["source_hash"] != source_hash for row in rows):
+        db.execute("DELETE FROM devoirsfaits.exercice_rendus WHERE exercice_id = %s", (exercice_id,))
+        return 0
+    return len(rows)
+
+
 def sync_tex_files(
     fichiers: list[tuple[str, str]],
     niveau: str | None = None,
     exo_envs: tuple[str, ...] = DEFAULT_EXO_ENVS,
+    rendus: dict[str, list[bytes]] | None = None,
 ) -> dict:
     """fichiers : liste (nom de fichier, contenu utf-8). Retourne un récapitulatif."""
     exercices: dict[str, dict] = {}
@@ -82,7 +132,7 @@ def sync_tex_files(
         feuille = resolve_feuille(nom, content, len(exos))
         for exo in exos:
             if exo["slug"] in exercices:
-                continue
+                return {"error": f"Slug dupliqué dans les fichiers synchronisés : {exo['slug']}"}
             if not exo.get("niveau") and niveau:
                 exo["niveau"] = niveau
             if feuille:
@@ -102,7 +152,12 @@ def sync_tex_files(
             ),
         }
 
+    render_error = _validate_rendus(exercices, rendus)
+    if render_error:
+        return {"error": render_error}
+
     created, updated = 0, 0
+    rendered_pages = 0
     ignored: list[str] = []
     feuilles: list[dict] = []
     with get_db() as db:
@@ -145,14 +200,24 @@ def sync_tex_files(
                     "enonce = %s, correction = %s WHERE id = %s",
                     (niveau_id, feuille_id, exo["titre"], exo["enonce"], correction, existing["id"]),
                 )
+                exercice_id = existing["id"]
                 updated += 1
             else:
-                db.execute(
-                    "INSERT INTO devoirsfaits.exercices (niveau_id, feuille_id, slug, titre, enonce, correction) "
-                    "VALUES (%s, %s, %s, %s, %s, %s)",
+                cur = db.execute(
+                    "INSERT INTO devoirsfaits.exercices "
+                    "(niveau_id, feuille_id, slug, titre, enonce, correction) "
+                    "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
                     (niveau_id, feuille_id, slug, exo["titre"], exo["enonce"], correction),
                 )
+                exercice_id = cur.fetchone()["id"]
                 created += 1
+            rendered_pages += _store_rendus(
+                db,
+                exercice_id,
+                _source_hash(exo),
+                rendus.get(slug) if rendus is not None else None,
+                replace=rendus is not None,
+            )
         for slug, correction in corrections.items():
             if slug not in exercices:
                 existing = query_one(
@@ -163,4 +228,10 @@ def sync_tex_files(
                         "UPDATE devoirsfaits.exercices SET correction = %s WHERE id = %s",
                         (correction, existing["id"]),
                     )
-    return {"created": created, "updated": updated, "ignored": ignored, "feuilles": feuilles}
+    return {
+        "created": created,
+        "updated": updated,
+        "ignored": ignored,
+        "feuilles": feuilles,
+        "rendus": rendered_pages,
+    }

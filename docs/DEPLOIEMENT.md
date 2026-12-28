@@ -122,6 +122,12 @@ puis `sync` pour mettre à jour la base. Le `.tex` est la source unique.
 > accès direct à la base : gardez l'endpoint public de la Managed Database avec
 > votre IP admin whitelistée, ou exécutez-les depuis un poste attaché au private network.
 
+Pour afficher les énoncés fidèlement au PDF (figures et macros comprises), ajoutez `--render`
+à `sync` ou `sync-remote`. La compilation LaTeX et le découpage Poppler sont effectués sur le
+poste enseignant, puis les PNG sont envoyés au conteneur ; aucun TeX Live n'est à installer dans
+l'image Docker. Les prérequis et le fonctionnement sont détaillés dans le README, section
+« Rendu fidèle des énoncés (PDF → PNG) ».
+
 ## 4. LaTeX
 
 Sur votre machine, copier `latex/askme.sty` à côté de votre feuille (ou dans `texmf`) :

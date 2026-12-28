@@ -21,6 +21,7 @@ button,textarea,input{font:inherit;color:inherit}
 @keyframes rise{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
 .stmt{display:flex;align-items:flex-start;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 8px 10px 14px}
 .stmt .t{flex:1;font-size:17px;max-height:1.5em;overflow:hidden;margin-top:1px}.stmt.open .t{max-height:none}.stmt.open .ib svg{transform:rotate(180deg)}
+.stmt .rendus{display:none;flex:1;min-width:0}.stmt.open .rendus{display:block}.rendus img{display:block;width:100%;height:auto;margin:0 0 10px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 3px 14px rgba(20,32,26,.08)}.rendus img:last-child{margin-bottom:0}
 .lbl{font-size:11px;font-weight:800;letter-spacing:.1em;color:var(--accent-2);background:var(--slot);padding:3px 8px;border-radius:99px;margin-top:4px}
 .user{align-self:flex-end;max-width:80%;background:var(--bubble-user);color:var(--bubble-user-ink);padding:10px 15px;border-radius:20px;border-bottom-right-radius:5px;box-shadow:0 4px 14px var(--shadow-user);white-space:pre-wrap;overflow-wrap:anywhere}
 .user img{display:block;max-width:100%;border-radius:12px;margin-bottom:6px}

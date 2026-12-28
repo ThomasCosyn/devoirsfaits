@@ -123,6 +123,7 @@ def _get_exercice(slug: str):
             "niveau_nom": None,
             "classe_nom": None,
             "annee_scolaire": None,
+            "rendu_positions": [],
         }
     exo = query_one(
         """
@@ -135,6 +136,14 @@ def _get_exercice(slug: str):
         (slug,),
     )
     if exo:
+        exo["rendu_positions"] = [
+            row["position"]
+            for row in query_db(
+                "SELECT position FROM devoirsfaits.exercice_rendus "
+                "WHERE exercice_id = %s ORDER BY position",
+                (exo["id"],),
+            )
+        ]
         exo["chapitres"] = query_db(
             """
             SELECT id, titre, contenu, transversal FROM devoirsfaits.programme_chapitres
@@ -379,6 +388,33 @@ async def exercice_page(request: Request, slug: str):
             "exercice": dict(exercice),
             "exo_context": _exo_context(eleve, exercice),
         },
+    )
+
+
+@router.get("/e/{slug}/rendu/{position}")
+async def exercice_rendu(request: Request, slug: str, position: int):
+    eleve = get_current_eleve(request)
+    if not eleve:
+        raise HTTPException(status_code=401, detail="Non authentifié")
+    exercice = _get_exercice(slug)
+    if not exercice:
+        raise HTTPException(status_code=404, detail="Exercice inconnu")
+    if _niveau_interdit(eleve, exercice):
+        raise HTTPException(status_code=403, detail="Exercice d'un autre niveau")
+    row = query_one(
+        """
+        SELECT r.content FROM devoirsfaits.exercice_rendus r
+        JOIN devoirsfaits.exercices x ON x.id = r.exercice_id
+        WHERE x.slug = %s AND r.position = %s
+        """,
+        (slug, position),
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Rendu inconnu")
+    return Response(
+        content=bytes(row["content"]),
+        media_type="image/png",
+        headers={"Cache-Control": "private, no-cache"},
     )
 
 

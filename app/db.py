@@ -60,6 +60,15 @@ CREATE TABLE IF NOT EXISTS devoirsfaits.exercices (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS devoirsfaits.exercice_rendus (
+    exercice_id INTEGER NOT NULL REFERENCES devoirsfaits.exercices(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    source_hash TEXT NOT NULL,
+    content BYTEA NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (exercice_id, position)
+);
+
 CREATE TABLE IF NOT EXISTS devoirsfaits.programme_chapitres (
     id SERIAL PRIMARY KEY,
     niveau_id INTEGER NOT NULL REFERENCES devoirsfaits.niveaux(id),

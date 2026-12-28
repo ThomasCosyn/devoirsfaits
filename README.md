@@ -40,6 +40,8 @@ app/
   static/           CSS/JS minimal (styles.css/app.js = front v2, style.css/chat.js = legacy)
 cli/
   manage.py         CLI enseignant : élèves, classes, exercices, programmes, réponses de référence
+  latex_extract.py  Extraction des exercices et version texte pour l'assistant
+  latex_render.py   Compilation PDF et découpage des exercices en PNG
 tests/              Tests unitaires (pytest) : `pip install -r requirements-dev.txt && pytest`
 latex/
   askme.sty         Package LaTeX : \askme{id-exercice}
@@ -145,9 +147,37 @@ compiler le corrigé avec `\usepackage[showsolutions]{askme}`). Côté assistant
 la solution hors de l'énoncé et la stocke comme `correction` : elle n'est injectée que dans le
 prompt du LLM, jamais dans la page envoyée à l'élève.
 
-La conversion LaTeX → texte lisible (frac → a/b, `\times` → ×, etc.) est automatique.
-L'icône 🧭 du PDF pointe vers `/e/ex-pgcd-01` ; la correction n'existe **que** côté serveur —
-rien de sensible dans le PDF ou l'URL.
+La conversion LaTeX → texte lisible (frac → a/b, `\times` → ×, etc.) alimente la version
+textuelle utilisée par l'assistant. L'icône 🧭 du PDF pointe vers `/e/ex-pgcd-01` ; la correction
+n'existe **que** côté serveur — rien de sensible dans le PDF ou l'URL.
+
+## Rendu fidèle des énoncés (PDF → PNG)
+
+Pour afficher les exercices comme dans le PDF — macros personnelles, tableaux, TikZ et PSTricks
+compris —, ajoutez `--render` à la synchronisation :
+
+```bash
+python cli/manage.py sync feuille.tex corrige.tex --niveau 2nd --render
+python cli/manage.py sync-remote https://assistant.votredomaine.fr feuille.tex corrige.tex \
+  --login <compte-prof> --render
+```
+
+La compilation a lieu **sur le poste enseignant**, jamais dans le conteneur. Il faut donc y
+installer les packages LaTeX utilisés par la fiche, Poppler (`pdftotext` et `pdftoppm`) et,
+pour PSTricks, Ghostscript avec `latex`, `dvips` et `ps2pdf`. Le moteur est choisi automatiquement :
+`pdflatex`, `latex` + `dvips` + `ps2pdf` pour PSTricks, ou `xelatex` pour `fontspec`/`unicode-math`.
+Deux passes sont exécutées pour stabiliser les références et la pagination. `--render-dpi 150`
+règle la résolution (72 à 300 DPI).
+
+Le CLI insère des marqueurs invisibles, compile le document complet puis découpe les pages autour
+de chaque exercice. Les PNG sont envoyés avec leur slug et stockés dans PostgreSQL ; la version
+textuelle reste utilisée par l'IA. L'option `showsolutions` est désactivée pendant cette compilation
+pour ne jamais exposer un corrigé. Un slug dupliqué, un marqueur introuvable ou un manifeste
+incomplet interrompt la synchronisation au lieu d'associer le mauvais rendu.
+
+Lors d'une synchronisation sans `--render`, un ancien PNG est conservé si le source est inchangé,
+mais supprimé si le corps, le préambule ou les macros ont changé ; le repli texte est alors affiché
+jusqu'à la prochaine synchronisation avec `--render`. Utilisez des slugs uniques entre les fiches.
 
 ## Feuilles d'exercices (catalogue élève)
 
