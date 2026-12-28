@@ -235,15 +235,27 @@ def build_tutor_api_messages(
     niveau_indice: int,
     image_dataurl: str | None = None,
 ) -> list[dict[str, Any]]:
+    """Construit les messages pour l'API. Les messages au contenu vide sont écartés
+    (l'API Mistral les rejette : « Assistant message must have either content or
+    tool_calls »), sauf un dernier message utilisateur vide qui porte une image."""
     system = SYSTEM_PROMPT + "\n\n" + TUTOR_RULES + "\n\n" + build_tutor_context(eleve, exercice, niveau_indice)
     messages: list[dict[str, Any]] = [{"role": "system", "content": system}]
-    messages += [{"role": m["role"], "content": m["content"]} for m in history]
-    if image_dataurl and messages and messages[-1]["role"] == "user":
-        text = messages[-1]["content"] or "Voici une photo de mon cahier."
-        messages[-1]["content"] = [
-            {"type": "text", "text": text},
-            {"type": "image_url", "image_url": {"url": image_dataurl}},
-        ]
+    for i, m in enumerate(history):
+        if not m["content"].strip() and not (
+            image_dataurl and i == len(history) - 1 and m["role"] == "user"
+        ):
+            continue
+        messages.append({"role": m["role"], "content": m["content"]})
+    if image_dataurl:
+        image_part = {"type": "image_url", "image_url": {"url": image_dataurl}}
+        if messages[-1]["role"] == "user":
+            text = messages[-1]["content"] or "Voici une photo de mon cahier."
+            messages[-1]["content"] = [{"type": "text", "text": text}, image_part]
+        else:
+            messages.append({
+                "role": "user",
+                "content": [{"type": "text", "text": "Voici une photo de mon cahier."}, image_part],
+            })
     return messages
 
 
