@@ -9,6 +9,7 @@ Contient uniquement de la logique testable sans base de données :
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 import logging
@@ -16,6 +17,7 @@ import re
 from contextlib import nullcontext
 from typing import Any, AsyncIterator, Callable
 
+from openai import APIConnectionError, APITimeoutError, APIStatusError, RateLimitError
 from pydantic import BaseModel, Field
 
 from app.config import settings
@@ -372,11 +374,32 @@ _FIX_PROMPT = (
 )
 
 
-async def _collect(stream_fn: StreamFn, messages: list[dict[str, Any]]) -> str:
-    parts: list[str] = []
-    async for chunk in stream_fn(messages):
-        parts.append(chunk)
-    return "".join(parts)
+def _is_transient_llm_error(exc: Exception) -> bool:
+    """Erreurs de l'API LLM pour lesquelles une nouvelle tentative peut aboutir."""
+    if isinstance(exc, (APIConnectionError, APITimeoutError, RateLimitError)):
+        return True
+    return isinstance(exc, APIStatusError) and exc.status_code >= 500
+
+
+async def _collect(stream_fn: StreamFn, messages: list[dict[str, Any]], max_attempts: int = 3) -> str:
+    """Collecte la réponse en streaming, avec reprise sur erreur transitoire de l'API
+    (429, 5xx, timeout, connexion). Pas de reprise si du contenu a déjà été reçu :
+    concaténer une seconde réponse dupliquerait des fragments."""
+    for attempt in range(max_attempts):
+        parts: list[str] = []
+        try:
+            async for chunk in stream_fn(messages):
+                parts.append(chunk)
+            return "".join(parts)
+        except Exception as exc:
+            if parts or attempt == max_attempts - 1 or not _is_transient_llm_error(exc):
+                raise
+            logger.warning(
+                "erreur transitoire API LLM (%s) : nouvelle tentative %d/%d",
+                type(exc).__name__, attempt + 2, max_attempts,
+            )
+            await asyncio.sleep(2 ** attempt)
+    return ""
 
 
 async def generate_reply(

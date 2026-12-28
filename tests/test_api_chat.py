@@ -144,3 +144,29 @@ def test_template_chat_enonce_deplie_par_defaut():
     assert 'id="seg"' in html
     assert 'id="quit"' not in html and "fab" not in html
     assert "streakPill" not in html
+
+
+def test_post_api_chat_panne_llm_repond_503_propre(monkeypatch):
+    _patch(monkeypatch)
+
+    async def panne(*args, **kwargs):
+        raise RuntimeError("API Mistral injoignable")
+
+    monkeypatch.setattr(chat_routes, "generate_reply", panne)
+    client = TestClient(app, raise_server_exceptions=False)
+    r = client.post("/api/chat", json={
+        "messages": [{"role": "user", "content": "je bloque"}],
+        "image": None,
+        "context": {"exercice_id": "ex-1", "niveau_indice": 0, "eleve": "Léa", "classe": "3A"},
+    })
+    assert r.status_code == 503
+    assert "indisponible" in r.text
+    assert "RuntimeError" not in r.text
+    assert "Traceback" not in r.text
+
+
+def test_post_api_chat_erreurs_http_inchangees(monkeypatch):
+    _patch(monkeypatch)
+    client = TestClient(app)
+    r = client.post("/api/chat", json={"messages": [], "image": None, "context": {"exercice_id": "ex-1"}})
+    assert r.status_code == 422

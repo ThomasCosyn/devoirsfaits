@@ -5,6 +5,10 @@ from __future__ import annotations
 import asyncio
 import json
 
+import httpx
+import openai
+import pytest
+
 from app import tutor
 
 MSGS = [{"role": "system", "content": "sys"}, {"role": "user", "content": "Je bloque"}]
@@ -257,6 +261,87 @@ def test_build_generation_messages_contient_enonce_et_contrat_json():
     assert "corrigé prof" in user
     assert '"statut": "brouillon"' in user
 
+
+# ------------------------------------------------------- reprise sur erreur transitoire
+
+
+def _erreur_http(classe, status):
+    request = httpx.Request("POST", "https://api.mistral.ai/v1/chat/completions")
+    return classe("erreur", response=httpx.Response(status, request=request), body=None)
+
+
+@pytest.fixture
+def no_sleep(monkeypatch):
+    async def _no_sleep(_):
+        return None
+    monkeypatch.setattr(asyncio, "sleep", _no_sleep)
+
+
+def test_collect_reessaie_sur_erreur_transitoire(no_sleep):
+    calls = {"n": 0}
+
+    async def flaky(messages):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise _erreur_http(openai.RateLimitError, 429)
+        yield "ok"
+
+    out = run(tutor._collect(flaky, MSGS))
+    assert out == "ok"
+    assert calls["n"] == 2
+
+
+def test_collect_reessaie_sur_erreur_5xx(no_sleep):
+    calls = {"n": 0}
+
+    async def flaky(messages):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise _erreur_http(openai.InternalServerError, 500)
+        yield "ok"
+
+    out = run(tutor._collect(flaky, MSGS))
+    assert out == "ok"
+    assert calls["n"] == 2
+
+
+def test_collect_ne_reessaie_pas_sur_erreur_permanente(no_sleep):
+    calls = {"n": 0}
+
+    async def permanent(messages):
+        calls["n"] += 1
+        raise _erreur_http(openai.BadRequestError, 400)
+        yield
+
+    with pytest.raises(openai.BadRequestError):
+        run(tutor._collect(permanent, MSGS))
+    assert calls["n"] == 1
+
+
+def test_collect_ne_reessaie_pas_si_contenu_deja_recu(no_sleep):
+    calls = {"n": 0}
+
+    async def partiel(messages):
+        calls["n"] += 1
+        yield "fragment"
+        raise _erreur_http(openai.RateLimitError, 429)
+
+    with pytest.raises(openai.RateLimitError):
+        run(tutor._collect(partiel, MSGS))
+    assert calls["n"] == 1
+
+
+def test_collect_epuise_les_tentatives(no_sleep):
+    calls = {"n": 0}
+
+    async def toujours_429(messages):
+        calls["n"] += 1
+        raise _erreur_http(openai.RateLimitError, 429)
+        yield
+
+    with pytest.raises(openai.RateLimitError):
+        run(tutor._collect(toujours_429, MSGS))
+    assert calls["n"] == 3
 
 # ------------------------------------------------------- messages vides (incident 400 Mistral)
 

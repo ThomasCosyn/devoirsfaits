@@ -134,16 +134,25 @@ async function send(text) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ messages: state.msgs, image: img, context: { exercice_id: CTX.exercice_id, niveau_indice: state.hint, eleve: CTX.eleve, classe: CTX.classe } })
     });
-    if (!r.ok || !r.body) throw new Error(r.status);
+    if (!r.ok || !r.body) {
+      let msg = ''; try { msg = ((await r.text()) || '').trim(); } catch {}
+      throw new Error(msg || ('Erreur ' + r.status));
+    }
     const rd = r.body.getReader(), dec = new TextDecoder(); let raw = '', queued = false;
     for (;;) {
       const { done, value } = await rd.read(); if (done) break;
       raw += dec.decode(value, { stream: true });
       if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; paint(body, raw, true); }); }
     }
-    paint(body, raw, false); state.msgs.push({ role: 'assistant', content: raw });
-  } catch {
-    body.innerHTML = '<p class="err">Connexion impossible. Vérifie ta connexion et réessaie.</p>'; state.msgs.pop();
+    paint(body, raw, false);
+    if (!raw.trim()) throw new Error('Le service a renvoyé une réponse vide. Réessaie dans un instant.');
+    state.msgs.push({ role: 'assistant', content: raw });
+  } catch (e) {
+    const fallback = 'Connexion impossible. Vérifie ta connexion et réessaie.';
+    const msg = e instanceof TypeError ? fallback : (e && e.message ? e.message : fallback);
+    body.innerHTML = '';
+    const p = el('p', 'err'); p.textContent = msg; body.append(p);
+    state.msgs.pop();
   }
   state.busy = false; setBusy(false); $('#input').focus({ preventScroll: true });
 }
