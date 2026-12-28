@@ -103,7 +103,9 @@ d'environnement**, modifiez la variable existante `MISTRAL_MODEL` :
 
 Les identifiants API complets sont également acceptés, par exemple
 `MISTRAL_MODEL=mistral-5-0-flash`. Les alias existants comme `mistral-large-latest`
-continuent de fonctionner.
+continuent de fonctionner. Pour toute la famille Mistral 5, l'application omet `temperature`
+et ne force pas `reasoning_effort`, afin de laisser l'API appliquer ses valeurs par défaut ;
+Large 4 et les autres modèles conservent les températures historiques.
 
 Enregistrez puis **redéployez ou redémarrez le container** pour recharger la configuration.
 Il n'est pas nécessaire de reconstruire l'image Docker. Après le premier message, les logs
