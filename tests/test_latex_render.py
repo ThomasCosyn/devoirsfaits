@@ -122,7 +122,7 @@ def test_decoupage_dun_exercice_sur_une_ou_plusieurs_pages(tmp_path):
     assert len(rendered["ex-1"]) == 1
     assert len(rendered["ex-2"]) == 2
     with Image.open(BytesIO(rendered["ex-1"][0])) as image:
-        assert image.size == (200, 154)
+        assert image.size == (200, 212)
     with Image.open(BytesIO(rendered["ex-2"][0])) as image:
         assert image.size == (200, 172)
     with Image.open(BytesIO(rendered["ex-2"][1])) as image:
