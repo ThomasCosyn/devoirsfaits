@@ -148,6 +148,8 @@ def _run(command: list[str], cwd: Path, env: dict[str, str] | None = None) -> No
             env=env,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=240,
             check=False,
         )
