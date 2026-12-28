@@ -282,6 +282,8 @@ async def stream_chat(
         transcript = m.get("image_transcript")
         if transcript and m.get("has_image"):
             content = f"{content}\n\n[Photo du cahier — transcription : {transcript}]"
+        if not content.strip():
+            continue
         api_messages.append({"role": m["role"], "content": content})
 
     last = api_messages[-1] if api_messages else None
