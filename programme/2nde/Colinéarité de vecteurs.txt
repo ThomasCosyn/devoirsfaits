@@ -1,0 +1,11 @@
+Géométrie : colinéarité de vecteurs.
+
+Notions de seconde :
+- Colinéarité de deux vecteurs ; vecteur directeur d'une droite.
+- Déterminant de deux vecteurs dans une base orthonormée : $\vec{u}(x ; y)$ et $\vec{v}(x' ; y')$ sont colinéaires si et seulement si $xy' - x'y = 0$ (nullité du déterminant, proportionnalité des coordonnées).
+- Applications : alignement de trois points, parallélisme de deux droites.
+- Caractérisation vectorielle du milieu d'un segment : $M$ milieu de $[AB] \iff \vec{AM} = \vec{MB}$.
+
+Prérequis mobilisables (collège) : vecteurs du plan, coordonnées de vecteurs.
+
+Pistes d'aide : "Que signifie 'colinéaires' pour ces deux vecteurs ?" ; "Calcule le déterminant : que conclus-tu ?" ; "Pour montrer que $A$, $B$ et $C$ sont alignés, quels vecteurs peux-tu comparer ?"

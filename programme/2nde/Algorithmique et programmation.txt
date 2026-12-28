@@ -1,0 +1,12 @@
+Algorithmique et programmation (partie transversale du programme officiel).
+
+Notions de seconde :
+- Variables informatiques de type entier, booléen, flottant, chaîne de caractères ; affectation (notée $\leftarrow$ en langage naturel) ; séquence d'instructions.
+- Instruction conditionnelle ; boucle bornée (`for`), boucle non bornée (`while`).
+- Notion de fonction : fonctions à un ou plusieurs arguments ; écrire des fonctions simples, lire, comprendre, modifier ou compléter des fonctions plus complexes ; appeler une fonction.
+- Fonction renvoyant un nombre aléatoire ; série statistique obtenue par répétition de l'appel d'une telle fonction (simulation d'expériences aléatoires).
+- Décrire des algorithmes en langage naturel ou dans un langage de programmation (Python) ; passer de l'un à l'autre ; interpréter, compléter ou modifier des algorithmes plus complexes.
+
+Prérequis mobilisables (collège) : programmation par blocs au cycle 4 (type Scratch), variables et instructions élémentaires.
+
+Pistes d'aide : "Que vaut cette variable après cette affectation ?" ; "Quelle condition fait sortir de la boucle ?" ; "Peux-tu traduire cet algorithme en langage naturel avant de le programmer ?"

@@ -1,0 +1,10 @@
+Fonctions : résolution graphique d'équations et inéquations.
+
+Notions de seconde :
+- Résoudre une équation ou une inéquation du type $f(x) = k$, $f(x) < k$, $f(x) = g(x)$, $f(x) < g(x)$ en choisissant une méthode adaptée : graphique, algébrique ou logicielle.
+- Lecture graphique : les solutions de $f(x) = k$ sont les abscisses des points d'intersection de la courbe avec la droite $y = k$ ; les solutions de $f(x) < k$ se lisent par position relative de la courbe et de la droite.
+- Pour les fonctions affines, valeur absolue, carré, inverse, racine carrée et cube : résoudre graphiquement ou algébriquement $f(x) = k$, $f(x) < k$.
+
+Prérequis mobilisables (collège) : fonctions de référence, découverte des fonctions, équations et inéquations.
+
+Pistes d'aide : "Graphiquement, à quoi correspond la résolution de $f(x) = k$ ?" ; "Sur quel intervalle la courbe est-elle au-dessus de la droite ?" ; "Quelle méthode serait la plus précise ici : graphique ou algébrique ?"

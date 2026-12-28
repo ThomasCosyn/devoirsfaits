@@ -1,0 +1,10 @@
+Géométrie : repérage dans le plan.
+
+Notions de seconde :
+- Repère orthogonal ou orthonormé du plan ; abscisse et ordonnée d'un point ; lire les coordonnées d'un point, placer un point de coordonnées données.
+- Distance entre deux points dans un repère orthonormé : $AB = \sqrt{(x_B - x_A)^2 + (y_B - y_A)^2}$.
+- Coordonnées du milieu d'un segment : $\left(\frac{x_A + x_B}{2} ; \frac{y_A + y_B}{2}\right)$.
+
+Prérequis mobilisables (collège) : repérage dans le plan, théorème de Pythagore.
+
+Pistes d'aide : "Comment lis-tu les coordonnées de ce point ?" ; "Pour calculer $AB$, quel triangle rectangle peux-tu tracer ?" ; "Comment retrouves-tu la formule des coordonnées du milieu ?"

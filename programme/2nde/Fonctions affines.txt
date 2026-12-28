@@ -1,0 +1,11 @@
+Fonctions : fonctions affines.
+
+Notions de seconde :
+- Fonction affine $f(x) = mx + p$ : sa représentation graphique est une droite.
+- $m$ : coefficient directeur, interprété comme taux d'accroissement ; $p$ : ordonnée à l'origine.
+- Variations d'une fonction affine selon le signe du coefficient directeur ; relier sens de variation, signe de la fonction et droite représentative.
+- Signe d'une fonction affine : valeur qui annule la fonction, tableau de signes.
+
+Prérequis mobilisables (collège) : fonctions linéaires et affines du cycle 4, repérage dans le plan.
+
+Pistes d'aide : "Que représente $m$ graphiquement ?" ; "Ta fonction est-elle croissante ou décroissante ? Quel est le signe de $m$ ?" ; "Pour quelle valeur de $x$ la fonction s'annule-t-elle ?"

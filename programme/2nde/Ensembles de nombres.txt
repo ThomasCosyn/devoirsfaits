@@ -1,0 +1,11 @@
+Nombres et calculs : ensembles de nombres.
+
+Notions de seconde :
+- Ensembles $\mathbb{N}$, $\mathbb{Z}$, $\mathbb{D}$, $\mathbb{Q}$, $\mathbb{R}$ : notations, appartenance ($\in$), inclusion ($\subset$) ; déterminer le plus petit ensemble contenant un nombre donné.
+- Nombres irrationnels : exemples $\sqrt{2}$ et $\pi$ ; un nombre irrationnel n'est pas rationnel.
+- Encadrement d'un réel par des décimaux à $10^{-n}$ près ; amplitude d'un encadrement.
+- Arrondi en donnant le nombre de chiffres significatifs adapté à la situation étudiée.
+
+Prérequis mobilisables (collège) : fractions, nombres décimaux, comparaison de nombres, droite graduée.
+
+Pistes d'aide : "À quel ensemble ce nombre appartient-il ? Quel est le plus petit ensemble qui le contient ?" ; "Peux-tu encadrer $\sqrt{2}$ au dixième près, puis au centième ?" ; "Ce nombre est-il décimal ? rationnel ? Comment le justifier ?"

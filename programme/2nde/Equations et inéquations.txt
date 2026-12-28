@@ -1,0 +1,13 @@
+Nombres et calculs : équations et inéquations.
+
+Notions de seconde :
+- Équations du premier degré : $ax + b = 0$, $ax + b = cx + d$, $x^2 = a$ ; ensemble des solutions.
+- Inéquations du premier degré : $ax + b > 0$, etc. ; représentation des solutions sur la droite réelle, intervalle de solutions.
+- Équation produit nul : $A(x)\,B(x) = 0 \iff A(x) = 0$ ou $B(x) = 0$.
+- Équation quotient : $\frac{A(x)}{B(x)} = k$, en prenant garde à l'ensemble de définition ($B(x) \neq 0$).
+- Signe d'un produit $A(x)B(x)$ ou d'un quotient $\frac{A(x)}{B(x)}$ : tableau de signes.
+- Isoler une variable dans une égalité qui en comporte plusieurs ($U = RI$, $d = vt$, $S = \pi r^2$...).
+
+Prérequis mobilisables (collège) : calcul algébrique, équations du premier degré, distributivité.
+
+Pistes d'aide : "Peux-tu factoriser le membre de gauche ?" ; "Un produit est nul si et seulement si..." ; "Quelle valeur est interdite dans cette équation quotient ?" ; "Dans ton tableau de signes, que vaut chaque facteur pour cette valeur de $x$ ?"

@@ -1,0 +1,12 @@
+Vocabulaire ensembliste et logique (partie transversale du programme officiel).
+
+Notions de seconde :
+- Ensembles : élément, sous-ensemble, ensemble vide $\varnothing$, appartenance $\in$, inclusion $\subset$, réunion $\cup$, intersection $\cap$, complémentaire $\bar{A}$ (ou $E \setminus A$), cardinal $\text{Card}(A)$ ; notion de couple et produit cartésien de deux ensembles.
+- Propositions mathématiques : utiliser des variables pour écrire des propositions ; connecteurs « et », « ou » ; formuler la négation de propositions simples (sans implication ni quantificateurs).
+- Raisonnement : mobiliser un contre-exemple pour montrer qu'une proposition est fausse ; formuler une implication, une équivalence logique, la réciproque d'une implication, la contraposée.
+- Lire et écrire des propositions contenant une quantification universelle ou existentielle (les symboles $\forall$ et $\exists$ sont hors programme).
+- Produire des raisonnements par disjonction des cas et par l'absurde.
+
+Prérequis mobilisables (collège) : vocabulaire des ensembles rencontré au cycle 4, premiers raisonnements logiques.
+
+Pistes d'aide : "Quelle est la négation de cette proposition ?" ; "Un seul contre-exemple suffit à montrer qu'elle est fausse : peux-tu en trouver un ?" ; "Quelle est la réciproque de cette implication ? Est-elle vraie ?"

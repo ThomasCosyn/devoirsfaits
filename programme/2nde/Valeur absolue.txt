@@ -1,0 +1,11 @@
+Nombres et calculs : valeur absolue.
+
+Notions de seconde :
+- Valeur absolue $|a|$ : distance de $a$ à $0$ sur la droite réelle ($|a| = a$ si $a \geqslant 0$, $|a| = -a$ sinon).
+- Distance entre deux nombres réels : $d(a, b) = |a - b|$.
+- Inéquation du type $|x - a| \leqslant r$ : ensemble des solutions $= [a - r ; a + r]$, représentation graphique des solutions.
+- Toute autre utilisation de la valeur absolue est hors programme.
+
+Prérequis mobilisables (collège) : droite réelle, intervalles, nombres relatifs.
+
+Pistes d'aide : "Que représente $|x - 3|$ géométriquement sur la droite ?" ; "Quels sont les points situés à distance $2$ de $1$ ?" ; "Traduis $|x - a| \leqslant r$ par un encadrement de $x$."

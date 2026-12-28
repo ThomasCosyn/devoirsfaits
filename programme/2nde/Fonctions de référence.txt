@@ -1,0 +1,11 @@
+Fonctions : fonctions de référence.
+
+Notions de seconde :
+- Fonctions carré $x \mapsto x^2$, inverse $x \mapsto \frac{1}{x}$, valeur absolue $x \mapsto |x|$, racine carrée $x \mapsto \sqrt{x}$, cube $x \mapsto x^3$ : définitions, ensembles de définition, courbes représentatives.
+- Se constituer un répertoire d'images mentales des courbes représentatives des fonctions de référence.
+- Comparer $f(a)$ et $f(b)$ pour deux nombres $a$ et $b$ donnés, numériquement ou graphiquement.
+- Position relative des courbes d'équation $y = x$ et $y = x^2$ pour $x \geqslant 0$.
+
+Prérequis mobilisables (collège) : découverte des fonctions, calcul algébrique (puissances, racines carrées, valeur absolue).
+
+Pistes d'aide : "À quelle courbe de référence celle-ci ressemble-t-elle ?" ; "Sur quel intervalle cette fonction est-elle définie ?" ; "Pour comparer $f(a)$ et $f(b)$, que peux-tu utiliser : le calcul, le graphique ou les variations ?"
