@@ -1,0 +1,11 @@
+Nombres et calculs : arithmétique.
+
+Notions de seconde :
+- Notations $\mathbb{N}$ et $\mathbb{Z}$.
+- Multiple, diviseur, nombre pair, nombre impair : $a$ est multiple de $b$ s'il existe un entier $k$ tel que $a = kb$.
+- Présenter une fraction sous forme irréductible (simplification par un diviseur commun).
+- Démonstrations exemplaires : pour une valeur numérique de $a$, la somme de deux multiples de $a$ est multiple de $a$ ; le carré d'un nombre impair est impair.
+
+Prérequis mobilisables (collège) : multiples et diviseurs, critères de divisibilité, fractions et simplification.
+
+Pistes d'aide : "Que signifie '$a$ est multiple de $b$' ? Peux-tu l'écrire avec un entier $k$ ?" ; "Par quel nombre peux-tu simplifier cette fraction ?" ; "Si $a = kb$ et $a' = k'b$, que peux-tu dire de $a + a'$ ?"

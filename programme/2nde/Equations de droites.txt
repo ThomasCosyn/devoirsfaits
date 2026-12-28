@@ -1,0 +1,12 @@
+Géométrie : équations de droites.
+
+Notions de seconde :
+- Vecteur directeur d'une droite ; pente (coefficient directeur) d'une droite non parallèle à l'axe des ordonnées.
+- Équation de droite : équation réduite $y = mx + p$, équation cartésienne $ux + vy + w = 0$.
+- Déterminer une équation de droite à partir de deux points, d'un point et d'un vecteur directeur, ou d'un point et de la pente.
+- Tracer une droite connaissant son équation cartésienne ou réduite ; déterminer la pente ou un vecteur directeur d'une droite donnée par une équation ou graphiquement.
+- Positions relatives : établir que trois points sont alignés ou non ; déterminer si deux droites sont parallèles ou sécantes ; déterminer le point d'intersection de deux droites sécantes données par leur équation réduite.
+
+Prérequis mobilisables (collège) : colinéarité de vecteurs, fonctions affines, repérage dans le plan.
+
+Pistes d'aide : "Comment trouves-tu un vecteur directeur de cette droite ?" ; "Si la droite $y = mx + p$ passe par ce point, que peux-tu écrire ?" ; "Deux droites sont parallèles si et seulement si... ?"

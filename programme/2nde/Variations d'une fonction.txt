@@ -1,0 +1,12 @@
+Fonctions : variations et extrémums.
+
+Notions de seconde :
+- Croissance, décroissance, monotonie d'une fonction définie sur un intervalle ; tableau de variations.
+- Maximum, minimum d'une fonction sur un intervalle ; déterminer graphiquement les extrémums.
+- Relier représentation graphique et tableau de variations.
+- Traiter des problèmes d'optimisation : modéliser par une fonction puis rechercher un extrémum.
+- Signe et variations des fonctions carré et valeur absolue ; comparer $f(a)$ et $f(b)$ grâce au sens de variation.
+
+Prérequis mobilisables (collège) : fonctions de référence, fonctions affines, résolution graphique d'équations.
+
+Pistes d'aide : "Sur cet intervalle, la courbe monte ou descend ?" ; "Que peux-tu en déduire pour comparer $f(a)$ et $f(b)$ ?" ; "Quel est le maximum de cette fonction, et pour quelle valeur de $x$ est-il atteint ?"

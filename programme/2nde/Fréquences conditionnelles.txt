@@ -1,0 +1,11 @@
+Statistiques et probabilités : croisement de deux variables qualitatives.
+
+Notions de seconde :
+- Tableau croisé d'effectifs : deux caractères qualitatifs (variables nominales ou ordinales) étudiés sur une même population.
+- Fréquence conditionnelle (fréquence d'un caractère parmi les individus présentant un autre caractère) ; fréquence marginale.
+- Compléter un tableau croisé par des raisonnements sur les effectifs ou en utilisant des fréquences conditionnelles.
+- Lien avec les probabilités conditionnelles : le tirage au sort d'un individu dans la population permet de passer des fréquences aux probabilités.
+
+Prérequis mobilisables (collège) : effectifs, fréquences, pourcentages, proportions.
+
+Pistes d'aide : "Parmi les individus de cette colonne, quelle proportion vérifie ce caractère ?" ; "Quelle est la différence entre une fréquence conditionnelle et une fréquence marginale ?" ; "Peux-tu compléter cette case du tableau par soustraction ?"

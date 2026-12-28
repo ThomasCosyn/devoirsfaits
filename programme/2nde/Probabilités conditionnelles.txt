@@ -1,0 +1,11 @@
+Statistiques et probabilités : probabilités conditionnelles.
+
+Notions de seconde :
+- Probabilité de $B$ sachant $A$ (avec $P(A) \neq 0$) : notation $P_A(B) = \frac{P(A \cap B)}{P(A)}$.
+- Arbres de probabilité : construire un arbre pondéré ou un tableau en lien avec une situation ; interpréter les pondérations de chaque branche en termes de probabilités, notamment conditionnelles ; multiplier les probabilités des branches du chemin correspondant.
+- Tableaux croisés d'effectifs : calcul de probabilités conditionnelles lors d'un tirage au sort avec équiprobabilité, $P_B(A) = \frac{\text{Card}(A \cap B)}{\text{Card}(B)}$.
+- Distinguer en situation $P_A(B)$ et $P_B(A)$ (inversion des conditionnements), par exemple dans des situations de type « faux positifs » : vocabulaire des tests diagnostiques (faux positifs, faux négatifs, sensibilité, spécificité).
+
+Prérequis mobilisables (collège) : probabilités, fractions et proportions, lecture de tableaux.
+
+Pistes d'aide : "Sachant que cet événement est réalisé, à quel univers te ramènes-tu ?" ; "Comment lis-tu cette probabilité sur l'arbre ?" ; "$P_A(B)$ et $P_B(A)$ : laquelle des deux est demandée ici ?"

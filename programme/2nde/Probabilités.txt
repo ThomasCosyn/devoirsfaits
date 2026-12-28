@@ -1,0 +1,12 @@
+Statistiques et probabilités : probabilités.
+
+Notions de seconde :
+- Expérience aléatoire, issues, événements ; un événement comme ensemble d'issues ; vocabulaire ensembliste (réunion, intersection, événement contraire $\bar{A}$).
+- Une probabilité est un nombre entre $0$ et $1$ ; $P(\bar{A}) = 1 - P(A)$ ; probabilité d'un événement comme somme des probabilités des issues qui le composent.
+- Cas de l'équiprobabilité : $P(A) = \frac{\text{Card}(A)}{\text{Card}(\Omega)}$.
+- Une loi de probabilité (par exemple l'équiprobabilité) est une hypothèse du modèle choisi et ne se démontre pas ; distinguer le modèle probabiliste abstrait et la situation réelle.
+- Version vulgarisée de la loi des grands nombres : « lorsque $n$ est grand, sauf exception, la fréquence observée est proche de la probabilité ».
+
+Prérequis mobilisables (collège) : probabilités du cycle 4 (équiprobabilité, événement contraire), dénombrement simple.
+
+Pistes d'aide : "Quelle est la probabilité de l'événement contraire ?" ; "Es-tu bien dans une situation d'équiprobabilité ? Quelle hypothèse fais-tu ?" ; "Comment comptes-tu le nombre d'issues favorables ?"

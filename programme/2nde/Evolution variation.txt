@@ -1,0 +1,12 @@
+Statistiques et probabilités : proportions et évolutions.
+
+Notions de seconde :
+- Proportion : l'exprimer sous forme décimale, fractionnaire ou en pourcentage ; calculer une partie connaissant le tout (ou le tout connaissant une partie) ; pourcentage de pourcentage (ensembles de référence inclus les uns dans les autres).
+- Évolution : variation absolue $V_2 - V_1$, coefficient multiplicateur $\frac{V_2}{V_1}$, variation relative (taux d'évolution) $\frac{V_2 - V_1}{V_1}$.
+- Distinguer si un pourcentage exprime une proportion ou une évolution.
+- Évolutions successives : le coefficient multiplicateur global est le produit des coefficients multiplicateurs.
+- Évolution réciproque : son coefficient multiplicateur est l'inverse du précédent.
+
+Prérequis mobilisables (collège) : proportionnalité, pourcentages, coefficient multiplicateur.
+
+Pistes d'aide : "Augmenter de 5 %, c'est multiplier par combien ?" ; "Ce pourcentage exprime-t-il une proportion ou une évolution ?" ; "Après deux hausses successives, par quel coefficient global as-tu multiplié ?" ; "Quelle évolution réciproque annule une hausse de 20 % ?"

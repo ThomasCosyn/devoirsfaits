@@ -1,0 +1,12 @@
+Nombres et calculs : calcul algébrique.
+
+Notions de seconde :
+- Règles de calcul sur les puissances entières relatives et sur les racines carrées : $\sqrt{ab} = \sqrt{a}\,\sqrt{b}$ pour $a$ et $b$ positifs, $\sqrt{a^2} = |a|$.
+- Calcul sur des expressions algébriques, en particulier des expressions fractionnaires (réduction au même dénominateur).
+- Développer, factoriser, réduire : identités $(a+b)^2$, $(a-b)^2$, $(a+b)(a-b)$ ; factorisation de $ax^2 + bx$, $ax + bx$.
+- Comparer deux quantités par leur différence (comparaison additive) ou leur quotient (comparaison multiplicative, pour des quantités strictement positives).
+- Inégalités : somme de deux inégalités ; produit d'une inégalité par un réel positif (sens conservé) ou négatif (sens inversé).
+
+Prérequis mobilisables (collège) : calcul littéral, distributivité, puissances, premières identités remarquables.
+
+Pistes d'aide : "Quelle identité remarquable reconnais-tu ?" ; "Peux-tu factoriser par $x$ ?" ; "Quand on multiplie une inégalité par un nombre négatif, que devient le sens ?"

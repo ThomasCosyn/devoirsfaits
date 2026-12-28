@@ -1,0 +1,11 @@
+Fonctions : découverte de la notion de fonction.
+
+Notions de seconde :
+- Fonction à valeurs réelles définie sur un intervalle ou une réunion finie d'intervalles de $\mathbb{R}$ ; variable, antécédent, image, notation $f(x)$.
+- Recherche du domaine d'étude (ensemble de définition) : déterminer les valeurs interdites.
+- Courbe représentative : la courbe d'équation $y = f(x)$ est l'ensemble des points du plan dont les coordonnées vérifient $y = f(x)$ ; appartenance d'un point, calcul de coordonnées.
+- Autres registres : tableau de valeurs, expression algébrique, programme de calcul ; modéliser par des fonctions des situations issues des mathématiques, des autres disciplines ou de la vie courante.
+
+Prérequis mobilisables (collège) : notion de fonction découverte au cycle 4 (images, antécédents, notation $f(x)$, fonctions linéaires et affines).
+
+Pistes d'aide : "Que signifie $f(2) = 5$ pour la courbe ?" ; "Quelle valeur est interdite dans cette expression ? Pourquoi ?" ; "Ce point appartient-il à la courbe ? Comment le vérifier par le calcul ?"

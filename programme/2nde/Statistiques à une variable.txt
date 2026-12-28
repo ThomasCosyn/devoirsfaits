@@ -1,0 +1,11 @@
+Statistiques et probabilités : statistique descriptive à une variable.
+
+Notions de seconde :
+- Effectifs, fréquences ; moyenne (linéarité de la moyenne), médiane, quartiles, étendue.
+- Indicateur de dispersion : écart type ; comparer deux séries à l'aide de couples d'indicateurs (moyenne–écart type / médiane–écart interquartile) ou de représentations graphiques (boîtes à moustaches).
+- Influence de l'ajout ou de la suppression d'une valeur sur la moyenne et la médiane.
+- Série regroupée en classes de même amplitude : histogramme, polygone des fréquences cumulées ; calcul de la moyenne par moyenne pondérée des classes ; détermination de la classe médiane, estimation de la médiane (cas d'une répartition uniforme dans la classe).
+
+Prérequis mobilisables (collège) : moyenne, médiane, quartiles, diagrammes usuels (barres, circulaires) du cycle 4.
+
+Pistes d'aide : "Que devient la moyenne si on ajoute cette valeur ?" ; "Pour comparer ces deux séries, quels indicateurs choisis-tu ?" ; "Dans quelle classe se trouve la médiane ? Comment l'estimes-tu ?"

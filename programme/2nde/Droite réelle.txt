@@ -1,0 +1,10 @@
+Nombres et calculs : droite réelle et intervalles.
+
+Notions de seconde :
+- L'ensemble $\mathbb{R}$ des nombres réels comme abscisses des points d'une droite graduée ; lire l'abscisse d'un point et placer un réel d'abscisse donnée.
+- Intervalles de $\mathbb{R}$ : notations $[a ; b]$, $[a ; +\infty[$, $]-\infty ; a]$, etc. ; représentation graphique sur la droite.
+- Appartenance d'un nombre à un intervalle ; réunion et intersection d'intervalles.
+
+Prérequis mobilisables (collège) : nombres relatifs, droite graduée, inégalités.
+
+Pistes d'aide : "Où se trouve ce nombre sur la droite graduée ?" ; "Traduis $x \in [2 ; 5]$ par une inégalité, puis représente cet intervalle." ; "Comment notes-tu l'ensemble des réels supérieurs ou égaux à $-1$ ?"

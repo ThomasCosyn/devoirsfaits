@@ -1,0 +1,12 @@
+Automatismes : calcul numérique, algébrique et représentations (entraînement régulier tout au long de l'année).
+
+Notions entretenues (réactivation du collège et automatismes de seconde) :
+- Calcul numérique : comparer deux nombres par leur différence ou leur quotient ; opérations et comparaisons entre fractions simples ; opérations sur les puissances ; passer d'une écriture d'un nombre à une autre (décimale, fractionnaire, pourcentage) ; estimer un ordre de grandeur ; s'assurer de la vraisemblance d'un résultat ; conversions d'unités (longueurs, aires, volumes, contenances, durées, vitesses, masses).
+- Calcul littéral : développer, factoriser, réduire une expression algébrique simple ; identités $(a+b)^2$, $(a-b)^2$, $(a+b)(a-b)$ ; résoudre $x^2 = a$, $ax + b = cx + d$, $\frac{a}{x} = b$ ou une inéquation du premier degré ; isoler une variable ; application numérique d'une formule.
+- Proportions et évolutions : calculer, appliquer, exprimer une proportion sous différentes formes ; passer d'une formulation additive (« augmenter de 5 % ») à une formulation multiplicative (multiplier par $1{,}05$).
+- Fonctions et représentations : déterminer graphiquement des images et des antécédents ; exploiter une équation de courbe (appartenance d'un point, calcul de coordonnées) ; reconnaître l'expression d'une fonction linéaire ou affine.
+- Géométrie : repérer ou placer un point sur une droite graduée ou dans un repère ; calculer périmètres, aires et volumes usuels ; application simple des théorèmes de Pythagore et de Thalès ; lignes trigonométriques dans le triangle rectangle (cosinus, sinus, tangente).
+- Statistiques : lire et commenter des graphiques usuels (diagramme en barres, circulaire, courbe, nuage de points) ; calculer et interpréter moyenne, médiane, quartiles ; comparer des distributions à l'aide de boîtes à moustaches.
+- Probabilités : une probabilité est un nombre entre $0$ et $1$ ; calculer la probabilité de l'événement contraire ; utiliser $P(A) = \frac{\text{Card}(A)}{\text{Card}(\Omega)}$ dans le cas de l'équiprobabilité.
+
+Pistes d'aide : "Peux-tu donner d'abord un ordre de grandeur, puis faire le calcul ?" ; "Quelle écriture de ce nombre serait la plus simple ici ?" ; "Ton résultat est-il vraisemblable au regard de la situation ?"

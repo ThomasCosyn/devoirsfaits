@@ -1,0 +1,11 @@
+Géométrie : vecteurs du plan.
+
+Notions de seconde :
+- Vecteur : égalité de deux vecteurs, notation $\vec{u}$, vecteur nul, représentants d'un vecteur.
+- Somme de deux vecteurs (relation de Chasles), produit d'un vecteur par un nombre réel ; représentation d'un vecteur comme combinaison de deux vecteurs non colinéaires.
+- Base orthonormée ; coordonnées d'un vecteur ; expression de la norme d'un vecteur.
+- Coordonnées de $\vec{AB}$ en fonction de celles de $A$ et $B$ : $\vec{AB}(x_B - x_A ; y_B - y_A)$.
+
+Prérequis mobilisables (collège) : vecteurs découverts au cycle 4 (translations), repérage dans le plan.
+
+Pistes d'aide : "Ces deux vecteurs sont-ils égaux ? Quelle translation les relie ?" ; "Comment calcules-tu les coordonnées de $\vec{AB}$ à partir de celles de $A$ et $B$ ?" ; "Que représente $2\vec{u}$ géométriquement ?"
