@@ -228,7 +228,10 @@ de confiance en cas d'évocation de danger.
 Voir `.env.example`. Pour Mistral, `MISTRAL_MODEL` accepte les raccourcis `large4` (défaut),
 `flash` (Mistral 5 Flash) et `nano` (Mistral 5 Nano), ainsi que les identifiants API complets.
 Sur Scaleway, modifiez cette variable dans la console puis redémarrez le container ; la
-procédure est détaillée dans `docs/DEPLOIEMENT.md`.
+procédure est détaillée dans `docs/DEPLOIEMENT.md`. Pour les identifiants de la famille
+Mistral 5, l'application omet `temperature` et ne force pas `reasoning_effort` : l'API
+applique ses valeurs par défaut. Large 4 et les autres modèles conservent les températures
+historiques de chaque appel.
 
 ## Licence
 

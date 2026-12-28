@@ -144,6 +144,16 @@ def get_client() -> AsyncOpenAI:
     )
 
 
+def mistral_completion_parameters(
+    model: str, *, temperature: float, max_tokens: int
+) -> dict[str, Any]:
+    """Omet temperature pour Mistral 5, qui la pilote via reasoning_effort."""
+    parameters: dict[str, Any] = {"max_tokens": max_tokens}
+    if not re.match(r"^mistral-5(?:-|$)", model.strip().lower()):
+        parameters["temperature"] = temperature
+    return parameters
+
+
 def select_chapitres(programme: str, chapitres: list[dict] | None, exercice: dict) -> str:
     """Construit la section programme à injecter dans le prompt.
 
@@ -238,8 +248,6 @@ async def transcribe_image(image_dataurl: str) -> str:
     client = get_client()
     response = await client.chat.completions.create(
         model=settings.MISTRAL_MODEL,
-        max_tokens=600,
-        temperature=0,
         messages=[
             {
                 "role": "user",
@@ -258,6 +266,9 @@ async def transcribe_image(image_dataurl: str) -> str:
                 ],
             }
         ],
+        **mistral_completion_parameters(
+            settings.MISTRAL_MODEL, temperature=0, max_tokens=600
+        ),
     )
     return (response.choices[0].message.content or "").strip()
 
@@ -308,6 +319,11 @@ async def stream_chat(
         attr_ctx = nullcontext()
 
     logger = logging.getLogger("devoirsfaits")
+    parameters = mistral_completion_parameters(
+        settings.MISTRAL_MODEL,
+        temperature=0.3,
+        max_tokens=settings.MISTRAL_MAX_TOKENS,
+    )
 
     with attr_ctx:
         generation = None
@@ -317,10 +333,7 @@ async def stream_chat(
                 as_type="generation",
                 input=api_messages,
                 model=settings.MISTRAL_MODEL,
-                model_parameters={
-                    "max_tokens": settings.MISTRAL_MAX_TOKENS,
-                    "temperature": 0.3,
-                },
+                model_parameters=parameters,
             )
 
         collected: list[str] = []
@@ -329,10 +342,9 @@ async def stream_chat(
             stream = await client.chat.completions.create(
                 model=settings.MISTRAL_MODEL,
                 messages=api_messages,
-                max_tokens=settings.MISTRAL_MAX_TOKENS,
-                temperature=0.3,
                 stream=True,
                 stream_options={"include_usage": True},
+                **parameters,
             )
 
             usage_logged = False

@@ -22,7 +22,14 @@ from pydantic import BaseModel, Field
 
 from app.config import settings
 from app.langfuse_ext import get_langfuse
-from app.llm import SYSTEM_PROMPT, _cached_tokens, _extract_text, get_client, select_chapitres
+from app.llm import (
+    SYSTEM_PROMPT,
+    _cached_tokens,
+    _extract_text,
+    get_client,
+    mistral_completion_parameters,
+    select_chapitres,
+)
 
 logger = logging.getLogger("devoirsfaits")
 
@@ -467,6 +474,11 @@ def make_stream_fn(
         client = get_client()
         lf = get_langfuse()
         log_content = settings.LANGFUSE_LOG_CONTENT
+        parameters = mistral_completion_parameters(
+            settings.MISTRAL_MODEL,
+            temperature=0.3,
+            max_tokens=settings.MISTRAL_MAX_TOKENS,
+        )
         if lf is not None:
             from langfuse import propagate_attributes
 
@@ -488,10 +500,7 @@ def make_stream_fn(
                     as_type="generation",
                     input=messages if log_content else _redacted_input(messages),
                     model=settings.MISTRAL_MODEL,
-                    model_parameters={
-                        "max_tokens": settings.MISTRAL_MAX_TOKENS,
-                        "temperature": 0.3,
-                    },
+                    model_parameters=parameters,
                 )
             collected: list[str] = []
             usage_details: dict[str, int] = {}
@@ -499,10 +508,9 @@ def make_stream_fn(
                 stream = await client.chat.completions.create(
                     model=settings.MISTRAL_MODEL,
                     messages=messages,
-                    max_tokens=settings.MISTRAL_MAX_TOKENS,
-                    temperature=0.3,
                     stream=True,
                     stream_options={"include_usage": True},
+                    **parameters,
                 )
                 async for chunk in stream:
                     usage = getattr(chunk, "usage", None)

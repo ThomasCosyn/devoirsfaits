@@ -20,6 +20,7 @@ import psycopg
 
 from app.config import settings
 from app.db import get_db, init_db, query_one, query_db
+from app.llm import mistral_completion_parameters
 from app.security import hash_password
 from app.sync import DEFAULT_EXO_ENVS, sync_tex_files
 from app.tutor import (
@@ -874,9 +875,10 @@ def cmd_gen_reponses(args):
             resp = client.chat.completions.create(
                 model=args.model,
                 messages=build_generation_messages(exo),
-                temperature=0.2,
-                max_tokens=1200,
                 response_format={"type": "json_object"},
+                **mistral_completion_parameters(
+                    args.model, temperature=0.2, max_tokens=1200
+                ),
             )
             raw = resp.choices[0].message.content or ""
             try:
