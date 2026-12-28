@@ -342,3 +342,53 @@ def test_collect_epuise_les_tentatives(no_sleep):
     with pytest.raises(openai.RateLimitError):
         run(tutor._collect(toujours_429, MSGS))
     assert calls["n"] == 3
+
+# ------------------------------------------------------- messages vides (incident 400 Mistral)
+
+
+def _eleve_exo_vides():
+    eleve = {"prenom": "Léa", "classe_nom": "3A", "niveau_nom": "3e", "annee_scolaire": "2025-2026", "programme": "prog"}
+    exo = {
+        "slug": "ex-1", "titre": "T", "enonce": "Énoncé $120$", "correction": "corr",
+        "statut": "valide", "reponse_finale": "$12$", "methode": "m", "etapes": None,
+        "chapitres": [], "chapitre_ids": [],
+    }
+    return eleve, exo
+
+
+def test_api_messages_ecarte_les_contenus_vides():
+    eleve, exo = _eleve_exo_vides()
+    history = [
+        {"role": "user", "content": "Première question"},
+        {"role": "assistant", "content": ""},
+        {"role": "user", "content": "   "},
+        {"role": "assistant", "content": "Réponse"},
+        {"role": "user", "content": "Deuxième question"},
+    ]
+    msgs = tutor.build_tutor_api_messages(history, eleve, exo, 0)
+    envoyes = msgs[1:]
+    assert [m["content"] for m in envoyes] == ["Première question", "Réponse", "Deuxième question"]
+
+
+def test_api_messages_image_sur_utilisateur_vide():
+    eleve, exo = _eleve_exo_vides()
+    msgs = tutor.build_tutor_api_messages(
+        [{"role": "user", "content": ""}], eleve, exo, 0,
+        image_dataurl="data:image/jpeg;base64,AAAA",
+    )
+    last = msgs[-1]
+    assert last["role"] == "user"
+    assert isinstance(last["content"], list)
+    assert last["content"][1]["type"] == "image_url"
+
+
+def test_api_messages_image_sans_historique():
+    eleve, exo = _eleve_exo_vides()
+    msgs = tutor.build_tutor_api_messages(
+        [], eleve, exo, 0, image_dataurl="data:image/jpeg;base64,AAAA"
+    )
+    last = msgs[-1]
+    assert last["role"] == "user"
+    assert isinstance(last["content"], list)
+    assert last["content"][0]["text"] == "Voici une photo de mon cahier."
+    assert last["content"][1]["type"] == "image_url"

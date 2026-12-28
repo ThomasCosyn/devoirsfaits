@@ -90,6 +90,31 @@ build et déploie automatiquement à chaque push sur `main`.
    sans déployer.
 "Deploy a container".
 
+### Choisir le modèle Mistral
+
+Dans **Console Scaleway → Serverless Containers → votre container → Variables
+d'environnement**, modifiez la variable existante `MISTRAL_MODEL` :
+
+| Valeur | Identifiant API utilisé | Statut |
+|---|---|---|
+| `large4` | `mistral-large-4` | GA, valeur par défaut |
+| `flash` | `mistral-5-0-flash` | Public preview |
+| `nano` | `mistral-5-0-nano` | Public preview |
+
+Les identifiants API complets sont également acceptés, par exemple
+`MISTRAL_MODEL=mistral-5-0-flash`. Les alias existants comme `mistral-large-latest`
+continuent de fonctionner.
+
+Enregistrez puis **redéployez ou redémarrez le container** pour recharger la configuration.
+Il n'est pas nécessaire de reconstruire l'image Docker. Après le premier message, les logs
+`usage model=...` indiquent l'identifiant effectivement utilisé.
+
+Mistral 5 Flash et Nano sont en public preview : testez-les d'abord sur quelques conversations
+réelles avant de les utiliser avec tous les élèves. À volume de tokens égal, ils sont moins
+chers que Large 4 ; consultez les [tarifs officiels](https://docs.mistral.ai/inference/pricing)
+et les pages [Flash](https://docs.mistral.ai/models/mistral-5-flash) et
+[Nano](https://docs.mistral.ai/models/mistral-5-nano) pour les caractéristiques à jour.
+
 ## 3. Créer vos données (classes, élèves, exercices)
 
 Depuis votre machine, avec une version locale du code et `DATABASE_URL` pointant vers
