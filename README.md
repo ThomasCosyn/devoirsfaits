@@ -165,6 +165,11 @@ python cli/manage.py sync-remote https://assistant.votredomaine.fr feuille.tex c
   --login <compte-prof> --render
 ```
 
+Les fichiers `.tex` en UTF-8, Windows-1252 ou Latin-1 sont acceptés. Lorsqu'un repli d'encodage
+est utilisé, le CLI l'annonce, convertit le texte en UTF-8 pour l'API et adapte `inputenc` dans le
+source temporaire de compilation. Le fichier original n'est pas modifié ; privilégiez néanmoins
+l'UTF-8 lors de l'enregistrement dans TeXstudio.
+
 La compilation a lieu **sur le poste enseignant**, jamais dans le conteneur. Il faut donc y
 installer les packages LaTeX utilisés par la fiche, Poppler (`pdftotext` et `pdftoppm`) et,
 pour PSTricks, Ghostscript avec `latex`, `dvips` et `ps2pdf`. Le moteur est choisi automatiquement :

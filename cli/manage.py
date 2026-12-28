@@ -27,6 +27,7 @@ from app.tutor import (
     normalize_generation_payload,
     validate_generation_payload,
 )
+from cli.latex_extract import decode_tex_bytes
 
 
 
@@ -604,6 +605,17 @@ def cmd_list_exercices(args):
         print(f"{r['slug']:<28} {r['niveau']:<10} {r['titre']}")
 
 
+def _read_tex_for_sync(fichier: str) -> str:
+    content, encoding = decode_tex_bytes(Path(fichier).read_bytes())
+    if encoding != "utf-8":
+        print(
+            f"Encodage {encoding} détecté dans {fichier} : "
+            "conversion en UTF-8 pour la synchronisation.",
+            file=sys.stderr,
+        )
+    return content
+
+
 def _render_paths(
     fichiers: list[str],
     exo_envs: tuple[str, ...],
@@ -636,7 +648,7 @@ def cmd_sync(args):
     for fichier in args.fichiers:
         if not Path(fichier).exists():
             sys.exit(f"Fichier introuvable : {fichier}")
-        fichiers.append((fichier, Path(fichier).read_text(encoding="utf-8")))
+        fichiers.append((fichier, _read_tex_for_sync(fichier)))
     try:
         result = sync_tex_files(
             fichiers,
@@ -677,7 +689,7 @@ def cmd_sync_remote(args):
     for f in args.fichiers:
         if not Path(f).exists():
             sys.exit(f"Fichier introuvable : {f}")
-        fichiers.append((Path(f).name, Path(f).read_bytes()))
+        fichiers.append((Path(f).name, _read_tex_for_sync(f).encode("utf-8")))
     password = args.password or getpass.getpass(f"Mot de passe pour {args.login} : ")
     with httpx.Client(base_url=base, follow_redirects=True, timeout=120) as client:
         r = client.post(

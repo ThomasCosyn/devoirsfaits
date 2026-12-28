@@ -14,6 +14,7 @@ from pathlib import Path
 from cli.latex_extract import (
     ASKME_RE,
     EXO_OPT_RE_TEMPLATE,
+    decode_tex_bytes,
     exo_opt_identity,
     mask_comments,
 )
@@ -115,6 +116,28 @@ def insert_render_markers(tex_content: str, blocks: list[RenderBlock]) -> str:
     if not document:
         raise RenderError("Point d'insertion du document LaTeX introuvable.")
     return marked[:document.start()] + prelude + marked[document.start():]
+
+
+def _normalize_inputenc(content: str, source_encoding: str) -> str:
+    pattern = r"\\usepackage(?:\[([^\]]*)\])?\{inputenc\}"
+    matches = list(re.finditer(pattern, mask_comments(content)))
+    for match in reversed(matches):
+        option = (match.group(1) or "").strip().lower()
+        replacement = (
+            match.group(0)
+            if option in {"utf8", "utf8x"}
+            else "\\usepackage[utf8]{inputenc}"
+        )
+        content = content[:match.start()] + replacement + content[match.end():]
+    if source_encoding != "utf-8" and not matches:
+        document = re.search(r"\\begin\{document\}", mask_comments(content))
+        if document:
+            content = (
+                content[:document.start()]
+                + "\\usepackage[utf8]{inputenc}\n"
+                + content[document.start():]
+            )
+    return content
 
 
 def _run(command: list[str], cwd: Path, env: dict[str, str] | None = None) -> None:
@@ -370,7 +393,7 @@ def render_tex_file(
     if not 72 <= dpi <= 300:
         raise RenderError("La résolution de rendu doit être comprise entre 72 et 300 DPI.")
     source = Path(path).resolve()
-    tex_content = source.read_text(encoding="utf-8")
+    tex_content, source_encoding = decode_tex_bytes(source.read_bytes())
     blocks = find_render_blocks(tex_content, env_names)
     if not blocks:
         return {}
@@ -378,6 +401,7 @@ def render_tex_file(
         if not shutil.which(command):
             raise RenderError(f"Commande Poppler requise introuvable : {command}")
     marked = insert_render_markers(tex_content, blocks)
+    marked = _normalize_inputenc(marked, source_encoding)
     with tempfile.TemporaryDirectory(prefix="exo-render-") as directory:
         output = Path(directory)
         marked_source = output / "render.tex"
