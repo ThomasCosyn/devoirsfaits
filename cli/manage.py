@@ -96,6 +96,29 @@ def cmd_list_chapitres(args):
         print("Aucun chapitre enregistré.")
 
 
+def _resolve_chapitre_ids(niveau_nom: str, titres: list[str]) -> list[int]:
+    """Résout des titres de chapitres en ids pour un niveau donné.
+
+    Les chapitres transversaux sont ignorés : ils sont injectés automatiquement
+    pour tous les exercices, inutile de les rattacher.
+    """
+    ids = []
+    for titre_chap in titres:
+        chap = query_one(
+            """
+            SELECT c.id, c.transversal FROM devoirsfaits.programme_chapitres c
+            JOIN devoirsfaits.niveaux n ON n.id = c.niveau_id
+            WHERE c.titre = %s AND n.nom = %s
+            """,
+            (titre_chap, niveau_nom),
+        )
+        if not chap:
+            sys.exit(f"Chapitre « {titre_chap} » inconnu pour le niveau {niveau_nom}.")
+        if not chap["transversal"]:
+            ids.append(chap["id"])
+    return ids
+
+
 def cmd_set_chapitre_exercice(args):
     """Rattache un exercice à un ou plusieurs chapitres (remplace les liaisons existantes)."""
     init_db()
@@ -104,21 +127,8 @@ def cmd_set_chapitre_exercice(args):
     )
     if not exo:
         sys.exit(f"Exercice {args.slug} inconnu.")
-    ids = []
+    ids = _resolve_chapitre_ids(args.niveau, args.chapitres)
     with get_db() as db:
-        for titre_chap in args.chapitres:
-            chap = query_one(
-                """
-                SELECT c.id, c.transversal FROM devoirsfaits.programme_chapitres c
-                JOIN devoirsfaits.niveaux n ON n.id = c.niveau_id
-                WHERE c.titre = %s AND n.nom = %s
-                """,
-                (titre_chap, args.niveau),
-            )
-            if not chap:
-                sys.exit(f"Chapitre « {titre_chap} » inconnu pour le niveau {args.niveau}.")
-            if not chap["transversal"]:
-                ids.append(chap["id"])
         db.execute("DELETE FROM devoirsfaits.exercices_chapitres WHERE exercice_id = %s", (exo["id"],))
         for chap_id in ids:
             db.execute(
@@ -126,6 +136,68 @@ def cmd_set_chapitre_exercice(args):
                 (exo["id"], chap_id),
             )
     print(f"Exercice {args.slug} rattaché à {len(ids)} chapitre(s).")
+
+
+def cmd_set_chapitre_exercices(args):
+    """Rattache en lot des exercices (motifs fnmatch sur le slug, niveau donné)
+    à un ou plusieurs chapitres (remplace les liaisons existantes de chaque exercice)."""
+    init_db()
+    ids_chapitres = _resolve_chapitre_ids(args.niveau, args.chapitres)
+    rows = query_db(
+        """
+        SELECT x.id, x.slug FROM devoirsfaits.exercices x
+        JOIN devoirsfaits.niveaux n ON n.id = x.niveau_id
+        WHERE n.nom = %s ORDER BY x.slug
+        """,
+        (args.niveau,),
+    )
+    exos = [
+        r for r in rows
+        if any(fnmatch.fnmatchcase(r["slug"], p) for p in args.motifs)
+    ]
+    if not exos:
+        print("Aucun exercice ne correspond aux motifs donnés.")
+        return
+    with get_db() as db:
+        for exo in exos:
+            db.execute("DELETE FROM devoirsfaits.exercices_chapitres WHERE exercice_id = %s", (exo["id"],))
+            for chap_id in ids_chapitres:
+                db.execute(
+                    "INSERT INTO devoirsfaits.exercices_chapitres (exercice_id, chapitre_id) VALUES (%s, %s)",
+                    (exo["id"], chap_id),
+                )
+    print(f"{len(exos)} exercice(s) rattaché(s) à {len(ids_chapitres)} chapitre(s).")
+
+
+def cmd_set_chapitre_feuille(args):
+    """Rattache une feuille à un ou plusieurs chapitres (remplace les liaisons existantes).
+
+    Les chapitres de la feuille sont hérités par tous ses exercices : dans le
+    contexte construit pour un exercice, ils s'ajoutent à ceux rattachés
+    directement à l'exercice.
+    """
+    init_db()
+    feuille = query_one(
+        """
+        SELECT f.id, f.slug, n.nom AS niveau_nom FROM devoirsfaits.feuilles f
+        JOIN devoirsfaits.niveaux n ON n.id = f.niveau_id
+        WHERE f.slug = %s
+        """,
+        (args.feuille,),
+    )
+    if not feuille:
+        sys.exit(f"Feuille {args.feuille} inconnue (créez-la avec add-feuille ou \\askmefeuille).")
+    if feuille["niveau_nom"] != args.niveau:
+        sys.exit(f"Feuille {args.feuille} : niveau {feuille['niveau_nom']}, pas {args.niveau}.")
+    ids = _resolve_chapitre_ids(args.niveau, args.chapitres)
+    with get_db() as db:
+        db.execute("DELETE FROM devoirsfaits.feuilles_chapitres WHERE feuille_id = %s", (feuille["id"],))
+        for chap_id in ids:
+            db.execute(
+                "INSERT INTO devoirsfaits.feuilles_chapitres (feuille_id, chapitre_id) VALUES (%s, %s)",
+                (feuille["id"], chap_id),
+            )
+    print(f"Feuille {args.feuille} rattachée à {len(ids)} chapitre(s) (hérités par ses exercices).")
 
 
 def cmd_add_feuille(args):
@@ -927,6 +999,18 @@ def main():
     p.add_argument("niveau")
     p.add_argument("chapitres", nargs="+")
     p.set_defaults(fn=cmd_set_chapitre_exercice)
+
+    p = sub.add_parser("set-chapitre-exercices", help="Rattacher en lot des exercices (motifs fnmatch sur le slug) à des chapitres")
+    p.add_argument("niveau")
+    p.add_argument("chapitres", nargs="+")
+    p.add_argument("--motifs", nargs="+", required=True, help="Motifs fnmatch sur les slugs, ex: 'dm3-*'")
+    p.set_defaults(fn=cmd_set_chapitre_exercices)
+
+    p = sub.add_parser("set-chapitre-feuille", help="Rattacher une feuille à des chapitres (hérités par tous ses exercices)")
+    p.add_argument("feuille")
+    p.add_argument("niveau")
+    p.add_argument("chapitres", nargs="+")
+    p.set_defaults(fn=cmd_set_chapitre_feuille)
 
     p = sub.add_parser("add-feuille", help="Cr\u00e9er une feuille d'exercices (feuille/DM/interro)")
     p.add_argument("niveau")

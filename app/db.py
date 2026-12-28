@@ -85,6 +85,12 @@ CREATE TABLE IF NOT EXISTS devoirsfaits.exercices_chapitres (
     PRIMARY KEY (exercice_id, chapitre_id)
 );
 
+CREATE TABLE IF NOT EXISTS devoirsfaits.feuilles_chapitres (
+    feuille_id INTEGER NOT NULL REFERENCES devoirsfaits.feuilles(id) ON DELETE CASCADE,
+    chapitre_id INTEGER NOT NULL REFERENCES devoirsfaits.programme_chapitres(id) ON DELETE CASCADE,
+    PRIMARY KEY (feuille_id, chapitre_id)
+);
+
 CREATE TABLE IF NOT EXISTS devoirsfaits.conversations (
     id SERIAL PRIMARY KEY,
     eleve_id INTEGER NOT NULL REFERENCES devoirsfaits.eleves(id),

@@ -360,3 +360,33 @@ def test_home_eleve_une_seule_section_sans_titre(monkeypatch):
     r = client.get("/")
     assert r.status_code == 200
     assert '<h2 class="sect">' not in r.text
+
+
+# --- héritage des chapitres : feuille → exercices ---------------------------
+
+
+def _patch_exercice_db(monkeypatch, exo, ids_exo, ids_feuille):
+    monkeypatch.setattr(chat_routes, "query_one", lambda sql, params=(): exo)
+
+    def fake_query_db(sql, params=()):
+        if "exercices_chapitres" in sql:
+            return [{"chapitre_id": i} for i in ids_exo]
+        if "feuilles_chapitres" in sql:
+            return [{"chapitre_id": i} for i in ids_feuille]
+        return []
+
+    monkeypatch.setattr(chat_routes, "query_db", fake_query_db)
+
+
+def test_get_exercice_union_chapitres_exercice_et_feuille(monkeypatch):
+    exo = {"id": 1, "niveau_id": 1, "slug": "ex-1", "feuille_id": 5}
+    _patch_exercice_db(monkeypatch, exo, ids_exo=[1, 2], ids_feuille=[2, 3])
+    resultat = chat_routes._get_exercice("ex-1")
+    assert resultat["chapitre_ids"] == [1, 2, 3]
+
+
+def test_get_exercice_sans_feuille_pas_d_heritage(monkeypatch):
+    exo = {"id": 1, "niveau_id": 1, "slug": "ex-1", "feuille_id": None}
+    _patch_exercice_db(monkeypatch, exo, ids_exo=[1], ids_feuille=[2])
+    resultat = chat_routes._get_exercice("ex-1")
+    assert resultat["chapitre_ids"] == [1]
