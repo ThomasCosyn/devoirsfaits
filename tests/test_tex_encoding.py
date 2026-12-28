@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import sys
+
+import pytest
+
 from cli.latex_extract import decode_tex_bytes
-from cli.latex_render import _normalize_inputenc, render_tex_file
+from cli.latex_render import RenderError, _normalize_inputenc, _run, render_tex_file
 from cli.manage import _read_tex_for_sync
 
 
@@ -65,3 +69,28 @@ def test_render_accepte_un_fichier_latin1_sans_exercice(tmp_path):
     source = tmp_path / "feuille.tex"
     source.write_bytes(b"% caf\xe9\n")
     assert render_tex_file(source) == {}
+
+
+def test_run_accepte_les_logs_non_utf8(tmp_path):
+    _run(
+        [
+            sys.executable,
+            "-c",
+            "import sys; sys.stdout.buffer.write(b'\\xe9'); sys.stdout.flush()",
+        ],
+        tmp_path,
+    )
+
+
+def test_run_conserve_les_logs_non_utf8_dans_les_erreurs(tmp_path):
+    with pytest.raises(RenderError) as caught:
+        _run(
+            [
+                sys.executable,
+                "-c",
+                "import sys; sys.stdout.buffer.write(b'\\xe9'); sys.stdout.flush(); sys.exit(1)",
+            ],
+            tmp_path,
+        )
+    assert "Échec" in str(caught.value)
+    assert "�" in str(caught.value)
