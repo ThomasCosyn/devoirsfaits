@@ -225,7 +225,10 @@ de confiance en cas d'évocation de danger.
 
 ## Variables d'environnement
 
-Voir `.env.example`.
+Voir `.env.example`. Pour Mistral, `MISTRAL_MODEL` accepte les raccourcis `large4` (défaut),
+`flash` (Mistral 5 Flash) et `nano` (Mistral 5 Nano), ainsi que les identifiants API complets.
+Sur Scaleway, modifiez cette variable dans la console puis redémarrez le container ; la
+procédure est détaillée dans `docs/DEPLOIEMENT.md`.
 
 ## Licence
 
