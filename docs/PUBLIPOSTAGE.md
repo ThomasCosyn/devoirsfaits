@@ -49,7 +49,7 @@ Si la colonne `email` est vide, il faut fournir explicitement le modèle avec `-
 --email-template '$prenom.$nom@monlycee.net'
 ```
 
-La conversion automatique met en minuscules, retire les accents et les apostrophes, et remplace les espaces par des tirets. Pour les noms complexes ou les exceptions, renseignez l'adresse exacte dans la colonne `email` : elle est prioritaire. Vérifiez toujours le résultat dans l'aperçu avant tout envoi.
+La conversion automatique met en minuscules et retire les accents et les apostrophes. Dans le prénom, les espaces sont remplacés par des tirets. Dans le nom, les parties séparées par des espaces, des tirets ou des underscores sont concaténées sans séparateur, selon la règle confirmée `prenom.nom1nom2...@monlycee.net`. Par exemple, le nom fictif `DUPONT DURAND` devient `dupontdurand`. Pour les exceptions, renseignez l'adresse exacte dans la colonne `email` : elle est prioritaire. Vérifiez toujours le résultat dans l'aperçu avant tout envoi.
 
 ## 2. Préparer le sujet et le corps
 

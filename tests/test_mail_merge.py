@@ -57,6 +57,19 @@ def test_load_recipients_normalise_les_noms_composes(tmp_path):
     assert recipient.email == "jean-luc.oneil@monlycee.net"
 
 
+@pytest.mark.parametrize("nom", ["DUPONT DURAND", "DUPONT-DURAND", "DUPONT_DURAND"])
+def test_load_recipients_concatene_les_parties_du_nom(tmp_path, nom):
+    csv_path = _write_csv(
+        tmp_path,
+        "prenom,nom,login,password,email\n"
+        f"Alice,{nom},alice.d,secret,\n",
+    )
+
+    recipient = mail_merge.load_recipients(csv_path, "$prenom.$nom@monlycee.net")[0]
+
+    assert recipient.email == "alice.dupontdurand@monlycee.net"
+
+
 def test_load_recipients_accepte_une_adresse_explicite(tmp_path):
     csv_path = _write_csv(
         tmp_path,
