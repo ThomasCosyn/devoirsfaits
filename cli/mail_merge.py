@@ -71,6 +71,13 @@ def _normalize_local_part(value: str, label: str) -> str:
     return value
 
 
+def _normalize_surname(value: str) -> str:
+    parts = [part for part in re.split(r"[\s_-]+", value.strip()) if part]
+    if not parts:
+        raise MailMergeError("Le nom est vide.")
+    return "".join(_normalize_local_part(part, "Le nom") for part in parts)
+
+
 def validate_email(value: str) -> str:
     email = value.strip().casefold()
     if email.count("@") != 1 or any(char.isspace() for char in email):
@@ -148,7 +155,7 @@ def load_recipients(csv_path: Path, email_template: str | None = None) -> list[R
                 )
             generated_values = {
                 "prenom": _normalize_local_part(values["prenom"], "Le prénom"),
-                "nom": _normalize_local_part(values["nom"], "Le nom"),
+                "nom": _normalize_surname(values["nom"]),
                 "login": _normalize_local_part(login, "Le login"),
             }
             email = _substitute(template, generated_values, "--email-template")
