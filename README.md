@@ -40,6 +40,7 @@ app/
   static/           CSS/JS minimal (styles.css/app.js = front v2, style.css/chat.js = legacy)
 cli/
   manage.py         CLI enseignant : élèves, classes, exercices, programmes, réponses de référence
+  mail_merge.py     Publipostage local vers les élèves, brouillons EML ou envoi SMTP
   latex_extract.py  Extraction des exercices et version texte pour l'assistant
   latex_render.py   Compilation PDF et découpage des exercices en PNG
 tests/              Tests unitaires (pytest) : `pip install -r requirements-dev.txt && pytest`
@@ -50,6 +51,7 @@ deploy/
   Dockerfile        Image pour Serverless Container Scaleway
 docs/
   DEPLOIEMENT.md    Guide de déploiement Scaleway pas à pas
+  PUBLIPOSTAGE.md   Envoi personnalisé d'emails aux élèves depuis le poste enseignant
 ```
 
 ## Démarrage local (dev)
@@ -86,6 +88,12 @@ python cli/manage.py sync-remote https://assistant.votredomaine.fr feuille.tex c
 python cli/manage.py import-eleves 2nd10 eleves.txt  # 1re ligne = niveau
 python cli/manage.py list-students
 ```
+
+### Publipostage local vers les élèves
+
+`cli/mail_merge.py` crée des emails personnalisés à partir d'un CSV restant sur votre poste, avec pièce jointe individuelle, brouillons `.eml` pour Thunderbird ou envoi SMTP depuis votre adresse `monlycee.net`. Par défaut, il affiche seulement un aperçu ; l'envoi réel demande une confirmation explicite. Le CSV et les brouillons contenant des données personnelles doivent rester hors du repo.
+
+Voir le [guide de publipostage](docs/PUBLIPOSTAGE.md) pour le format du CSV, la reconstruction des adresses et les commandes.
 
 ### Réponses de référence structurées (tuteur v2)
 
